@@ -11,7 +11,8 @@ import { NotFound } from "@/pages/ProjectPlaceholder"
 import { cn } from "@/lib/utils"
 import type { Unit } from "@/model/types"
 import { applyCalibration } from "@/model/calibration"
-import { loadProject } from "@/store/library"
+import { StorageWarning } from "@/components/StorageWarning"
+import { loadProject, persistenceAvailable } from "@/store/library"
 import { useProject } from "@/store/projectStore"
 import { useEditorUi } from "./editorUi"
 import { isCalibrationSkipped, skipCalibration } from "./calibrationSkip"
@@ -67,6 +68,7 @@ function EditorBody({ id }: { id: string }) {
   const canUndo = useProject((s) => s.past.length > 0)
   const canRedo = useProject((s) => s.future.length > 0)
   const selection = useProject((s) => s.selection)
+  const persistenceOk = useProject((s) => s.persistenceOk)
   // A freshly imported, never-calibrated plan: start in calibration and fit the image on screen.
   const [uncalibrated] = useState(() => {
     const p = useProject.getState().project
@@ -289,6 +291,7 @@ function EditorBody({ id }: { id: string }) {
           <span className="hidden sm:inline">Present</span>
         </a>
       </header>
+      {(!persistenceOk || !persistenceAvailable()) && <StorageWarning className="m-2 shrink-0" />}
       <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         <div ref={area} className="relative min-h-0 min-w-0 flex-1">
           {camera && (

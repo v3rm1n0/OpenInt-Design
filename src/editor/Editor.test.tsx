@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { getDb } from "@/store/db"
 import { saveProject } from "@/store/library"
 import { createProject } from "@/pages/createProject"
@@ -11,6 +11,18 @@ beforeEach(async () => {
 })
 
 describe("Editor", () => {
+  it("warns when projects cannot be saved in this browser mode", async () => {
+    vi.stubGlobal("indexedDB", undefined)
+    try {
+      const p = createProject("Mem", "scratch")
+      await saveProject(p)
+      render(<Editor id={p.id} />)
+      expect(await screen.findByText(/can't be saved in this browser mode/)).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it("renders stored walls with length labels and toggles them", async () => {
     const p = createProject("Flat", "scratch")
     p.unit = "cm"

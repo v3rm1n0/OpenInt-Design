@@ -1,6 +1,7 @@
 import { CopyIcon, DownloadIcon, PencilIcon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { StorageWarning } from "@/components/StorageWarning"
 import {
   listProjects,
   loadProject,
@@ -66,11 +67,7 @@ export function Home() {
         </div>
       </header>
 
-      {storageProblem && (
-        <p role="status" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
-          Projects can't be saved in this browser mode — export to keep them.
-        </p>
-      )}
+      {storageProblem && <StorageWarning />}
 
       {projects.length === 0 ? (
         <p className="text-muted-foreground">No projects yet. Create one or import a file.</p>
