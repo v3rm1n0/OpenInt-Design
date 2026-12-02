@@ -25,4 +25,10 @@ describe("WallView", () => {
     expect(joins).toHaveLength(2)
     expect(joins.every((j) => j.getAttribute("cx") === "300" && j.getAttribute("cy") === "0" && j.getAttribute("r") === "5")).toBe(true)
   })
+
+  it("never writes an unsafe color into the stroke", () => {
+    const w = { ...wall("a", [0, 0], [300, 0]), color: "url(#evil)" }
+    const { getByTestId } = render(<svg><WallView walls={[w]} /></svg>)
+    expect(getByTestId("wall").getAttribute("stroke")).toBe("#9ca3af")
+  })
 })

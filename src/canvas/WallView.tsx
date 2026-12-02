@@ -1,4 +1,5 @@
 import { memo, useMemo } from "react"
+import { safeColor } from "@/lib/safeColor"
 import type { Opening, Wall } from "@/model/types"
 
 const FALLBACK_THICKNESS = 15
@@ -29,7 +30,7 @@ const WallItem = memo(function WallItem({
   joinB: boolean
 }) {
   const t = w.thickness || FALLBACK_THICKNESS
-  const color = w.color || "var(--foreground)"
+  const color = safeColor(w.color)
   const cuts = openings
   const highlight = selected && (
     <line

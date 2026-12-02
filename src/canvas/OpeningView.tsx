@@ -1,6 +1,7 @@
 import { memo } from "react"
 import { DimensionLabel } from "@/canvas/DimensionLabel"
 import { SELECTION_COLOR } from "@/canvas/WallView"
+import { safeColor } from "@/lib/safeColor"
 import type { Opening, Unit, Wall } from "@/model/types"
 
 const FALLBACK_THICKNESS = 15
@@ -13,7 +14,8 @@ export function OpeningShape({ opening: o, wall: w, selected = false }: { openin
   const x = w.a.x + ((w.b.x - w.a.x) / len) * o.offset
   const y = w.a.y + ((w.b.y - w.a.y) / len) * o.offset
   const W = o.width
-  const line = { stroke: o.color, strokeWidth: 2, vectorEffect: "non-scaling-stroke" as const, fill: "none" }
+  const color = safeColor(o.color)
+  const line = { stroke: color, strokeWidth: 2, vectorEffect: "non-scaling-stroke" as const, fill: "none" }
   return (
     <g transform={`translate(${x} ${y}) rotate(${angle})`} data-testid={`opening-${o.kind}`}>
       {selected && (
@@ -39,7 +41,7 @@ export function OpeningShape({ opening: o, wall: w, selected = false }: { openin
       )}
       {o.kind === "window" && (
         <>
-          <rect x={0} y={-t / 6} width={W} height={t / 3} fill={o.color} fillOpacity={0.5} />
+          <rect x={0} y={-t / 6} width={W} height={t / 3} fill={color} fillOpacity={0.5} />
           <line x1={0} y1={-t / 6} x2={W} y2={-t / 6} {...line} strokeWidth={1} />
           <line x1={0} y1={t / 6} x2={W} y2={t / 6} {...line} strokeWidth={1} />
         </>

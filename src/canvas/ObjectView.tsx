@@ -1,4 +1,5 @@
 import { memo } from "react"
+import { safeColor } from "@/lib/safeColor"
 import type { Obj } from "@/model/types"
 
 const LABEL_PX = 13
@@ -9,9 +10,9 @@ const ObjectItem = memo(function ObjectItem({ obj: o, zoom, showLabel }: { obj: 
     <g data-testid={`object-${o.kind}`}>
       <g transform={`translate(${o.x} ${o.y}) rotate(${o.rotation})`}>
         {o.kind === "circle" ? (
-          <ellipse rx={o.w / 2} ry={o.h / 2} fill={o.color} {...STROKE} />
+          <ellipse rx={o.w / 2} ry={o.h / 2} fill={safeColor(o.color)} {...STROKE} />
         ) : (
-          <rect x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} fill={o.color} {...STROKE} />
+          <rect x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} fill={safeColor(o.color)} {...STROKE} />
         )}
       </g>
       {showLabel && o.label && (
