@@ -1,4 +1,4 @@
-import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
+import { Inflate, deflateSync, strFromU8, strToU8 } from "fflate";
 import { ImportError } from "./errors";
 import { migrate } from "./migrate";
 import type { Project } from "./types";
@@ -31,14 +31,44 @@ function parseJson(text: string): unknown {
   }
 }
 
+const MAX_STRING_CHARS = 5 * 1024 * 1024;
+const MAX_INFLATED_BYTES = 20 * 1024 * 1024;
+// Deflate expands at most ~1032x, so small input slices keep each step's output bounded.
+const INFLATE_SLICE = 4096;
+
+function boundedInflate(data: Uint8Array): Uint8Array {
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const inf = new Inflate((chunk) => {
+    total += chunk.length;
+    if (total > MAX_INFLATED_BYTES) throw new ImportError("Project is too large");
+    chunks.push(chunk);
+  });
+  for (let i = 0; i < data.length; i += INFLATE_SLICE) {
+    inf.push(data.subarray(i, i + INFLATE_SLICE), i + INFLATE_SLICE >= data.length);
+  }
+  if (data.length === 0) inf.push(data, true);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) {
+    out.set(c, off);
+    off += c.length;
+  }
+  return out;
+}
+
 export function decodeString(s: string): Project {
+  if (s.length > MAX_STRING_CHARS) throw new ImportError("Project string is too large");
   let text: string;
   try {
-    text = strFromU8(inflateSync(fromBase64Url(s.trim())));
-  } catch {
+    text = strFromU8(boundedInflate(fromBase64Url(s.trim())));
+  } catch (e) {
+    if (e instanceof ImportError) throw e;
     throw new ImportError("Project string is corrupt or incomplete");
   }
-  return migrate(parseJson(text));
+  const raw = parseJson(text);
+  if (typeof raw === "object" && raw !== null) delete (raw as Record<string, unknown>).background;
+  return migrate(raw);
 }
 
 export function encodeFile(p: Project): Blob {

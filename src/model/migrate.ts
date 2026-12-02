@@ -26,6 +26,17 @@ function list(raw: Rec, key: string): Rec[] {
   });
 }
 
+function validateBackground(b: unknown): void {
+  if (!isRec(b)) throw new ImportError("Invalid background: expected an object");
+  if (typeof b.image !== "string" || !b.image.startsWith("data:image/")) {
+    throw new ImportError("Invalid background.image: expected an image data URL");
+  }
+  for (const k of ["pxPerCm", "x", "y", "opacity"]) num(b, k, "background");
+  if ((b.pxPerCm as number) <= 0) throw new ImportError("Invalid background.pxPerCm");
+  if ((b.opacity as number) < 0 || (b.opacity as number) > 1) throw new ImportError("Invalid background.opacity");
+  if (typeof b.locked !== "boolean") throw new ImportError("Invalid background.locked");
+}
+
 export function migrate(raw: unknown): Project {
   if (!isRec(raw)) throw new ImportError("Invalid project: expected an object");
   const version = raw.version;
@@ -41,7 +52,8 @@ export function migrate(raw: unknown): Project {
     throw new ImportError("Invalid project.unit");
   }
 
-  list(raw, "walls").forEach((w, i) => {
+  const walls = list(raw, "walls");
+  walls.forEach((w, i) => {
     const where = `walls[${i}]`;
     str(w, "id", where);
     str(w, "color", where);
@@ -54,7 +66,8 @@ export function migrate(raw: unknown): Project {
     num(w, "thickness", where);
     num(w, "height", where, true);
   });
-  list(raw, "openings").forEach((o, i) => {
+  const openings = list(raw, "openings");
+  openings.forEach((o, i) => {
     const where = `openings[${i}]`;
     str(o, "id", where);
     str(o, "wallId", where);
@@ -67,7 +80,8 @@ export function migrate(raw: unknown): Project {
     num(o, "height", where, true);
     num(o, "sillHeight", where, true);
   });
-  list(raw, "objects").forEach((o, i) => {
+  const objects = list(raw, "objects");
+  objects.forEach((o, i) => {
     const where = `objects[${i}]`;
     str(o, "id", where);
     str(o, "color", where);
@@ -76,5 +90,18 @@ export function migrate(raw: unknown): Project {
     num(o, "height", where, true);
   });
 
-  return raw as unknown as Project;
+  const seen = new Set<string>();
+  for (const item of [...walls, ...openings, ...objects]) {
+    const id = item.id as string;
+    if (seen.has(id)) throw new ImportError(`Duplicate id "${id}"`);
+    seen.add(id);
+  }
+
+  if (raw.background !== undefined) validateBackground(raw.background);
+
+  const wallIds = new Set(walls.map((w) => w.id));
+  return {
+    ...raw,
+    openings: openings.filter((o) => wallIds.has(o.wallId)),
+  } as unknown as Project;
 }
