@@ -17,6 +17,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      GIT_DEFAULT_HASH: sha256
     steps:
       # Action major versions were pinned from memory; check them on the first run
       - uses: actions/checkout@v4
