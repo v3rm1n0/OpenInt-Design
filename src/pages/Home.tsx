@@ -1,7 +1,9 @@
 import { CopyIcon, DownloadIcon, PencilIcon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { Hint } from "@/components/Hint"
 import { StorageWarning } from "@/components/StorageWarning"
+import { ThemeToggle } from "@/theme/ThemeToggle"
 import {
   listProjects,
   loadProject,
@@ -60,14 +62,15 @@ export function Home() {
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       <header className="flex min-h-11 items-center justify-between gap-2">
         <h1 className="text-lg font-semibold tracking-tight">OpenInt Design</h1>
+        <ThemeToggle />
       </header>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xl font-semibold">Projects</h2>
         <div className="flex gap-2">
-          <Button variant="outline" className="h-11" onClick={() => setDialog({ kind: "import" })}>
+          <Button variant="outline" size="touch" onClick={() => setDialog({ kind: "import" })}>
             <UploadIcon /> Import
           </Button>
-          <Button className="h-11" onClick={() => setDialog({ kind: "new" })}>
+          <Button size="touch" onClick={() => setDialog({ kind: "new" })}>
             <PlusIcon /> New project
           </Button>
         </div>
@@ -80,32 +83,36 @@ export function Home() {
       ) : (
         <ul className="flex flex-col gap-2">
           {projects.map((p) => (
-            <li key={p.id} className="flex items-center gap-1 rounded-xl border p-2">
+            <li key={p.id} className="flex items-center gap-1 rounded-xl border bg-card p-1 pl-2">
               <a
                 href={`#/p/${p.id}/edit`}
-                className="flex min-h-11 flex-1 flex-col justify-center px-2"
+                className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-lg px-2 py-1 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
               >
-                <span className="font-medium">{p.name}</span>
+                <span className="truncate font-medium">{p.name}</span>
                 <span className="text-xs text-muted-foreground">
                   {new Date(p.updatedAt).toLocaleString()}
                 </span>
               </a>
-              <Button variant="ghost" className="size-11" aria-label={`Rename ${p.name}`}
-                onClick={() => setDialog({ kind: "rename", project: p })}>
-                <PencilIcon />
-              </Button>
-              <Button variant="ghost" className="size-11" aria-label={`Duplicate ${p.name}`}
-                onClick={() => void duplicate(p)}>
-                <CopyIcon />
-              </Button>
-              <Button variant="ghost" className="size-11" aria-label={`Export ${p.name}`}
-                onClick={() => setDialog({ kind: "export", project: p })}>
-                <DownloadIcon />
-              </Button>
-              <Button variant="ghost" className="size-11" aria-label={`Delete ${p.name}`}
-                onClick={() => setDialog({ kind: "delete", project: p })}>
-                <Trash2Icon />
-              </Button>
+              <Hint label="Rename">
+                <Button variant="ghost" size="icon-touch" aria-label={`Rename ${p.name}`} onClick={() => setDialog({ kind: "rename", project: p })}>
+                  <PencilIcon />
+                </Button>
+              </Hint>
+              <Hint label="Duplicate">
+                <Button variant="ghost" size="icon-touch" aria-label={`Duplicate ${p.name}`} onClick={() => void duplicate(p)}>
+                  <CopyIcon />
+                </Button>
+              </Hint>
+              <Hint label="Export">
+                <Button variant="ghost" size="icon-touch" aria-label={`Export ${p.name}`} onClick={() => setDialog({ kind: "export", project: p })}>
+                  <DownloadIcon />
+                </Button>
+              </Hint>
+              <Hint label="Delete">
+                <Button variant="ghost" size="icon-touch" aria-label={`Delete ${p.name}`} onClick={() => setDialog({ kind: "delete", project: p })}>
+                  <Trash2Icon />
+                </Button>
+              </Hint>
             </li>
           ))}
         </ul>
