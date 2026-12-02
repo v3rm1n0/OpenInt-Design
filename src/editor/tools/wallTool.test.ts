@@ -96,4 +96,30 @@ describe("wallTool", () => {
     tap(h, { x: 200, y: 0 })
     expect(walls()).toHaveLength(0)
   })
+
+  it("one segment then tapping the first point does not add a reverse duplicate", () => {
+    const h = wallTool()
+    tap(h, { x: 0, y: 0 })
+    tap(h, { x: 200, y: 0 })
+    tap(h, { x: 2, y: 1 })
+    expect(walls()).toHaveLength(1)
+    expect(h.isActive!()).toBe(false)
+  })
+
+  it("never adds a wall duplicating an existing one in either order", () => {
+    useProject.getState().addWall({ x: 0, y: 0 }, { x: 200, y: 0 })
+    const h = wallTool()
+    tap(h, { x: 200, y: 0 })
+    tap(h, { x: 0, y: 0 })
+    expect(walls()).toHaveLength(1)
+  })
+
+  it("shows a live preview while the finger is down, hides it once it becomes a pan", () => {
+    const h = wallTool()
+    tap(h, { x: 0, y: 0 })
+    h.onPointer(ev("down", { x: 100, y: 0 }), ctx())
+    expect(h.preview!(ctx())).not.toBeNull()
+    h.onPointer(ev("move", { x: 200, y: 0 }), ctx())
+    expect(h.preview!(ctx())).toBeNull()
+  })
 })

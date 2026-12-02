@@ -37,6 +37,12 @@ export function wallTool(): ToolHandler {
       angleSnap: 15,
     })
 
+  const addUnique = (a: Vec2, b: Vec2, ctx: ToolCtx) => {
+    const same = (p: Vec2, q: Vec2) => dist(p, q) < 1
+    const dup = ctx.project.walls.some((w) => (same(w.a, a) && same(w.b, b)) || (same(w.a, b) && same(w.b, a)))
+    if (!dup) ctx.actions.addWall(a, b)
+  }
+
   const place = (raw: Vec2, ctx: ToolCtx) => {
     const threshold = SNAP_PX / ctx.camera.zoom
     if (!first || !last) {
@@ -44,13 +50,13 @@ export function wallTool(): ToolHandler {
       return
     }
     if (dist(raw, last) <= threshold) return reset()
-    if (segments >= 2 && dist(raw, first) <= threshold) {
-      ctx.actions.addWall(last, first)
+    if (dist(raw, first) <= threshold) {
+      if (segments >= 2) addUnique(last, first, ctx)
       return reset()
     }
     const p = snap(raw, ctx)
     if (!isValidWall(last, p)) return reset()
-    ctx.actions.addWall(last, p)
+    addUnique(last, p, ctx)
     segments++
     last = p
   }
@@ -61,6 +67,7 @@ export function wallTool(): ToolHandler {
     onPointer(e, ctx) {
       if (e.type === "down") {
         down = { id: e.pointerId, start: e.screen, prev: e.screen, panning: false }
+        hover = e.world
         return true
       }
       if (e.type === "move") {
@@ -69,6 +76,7 @@ export function wallTool(): ToolHandler {
           return
         }
         if (!down.panning && dist(e.screen, down.start) >= TAP_SLOP_PX) down.panning = true
+        hover = down.panning ? null : e.world
         if (down.panning) ctx.setCamera(panBy(ctx.camera, e.screen.x - down.prev.x, e.screen.y - down.prev.y))
         down.prev = e.screen
         return
