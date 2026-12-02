@@ -5,6 +5,7 @@ import { NotFound } from "@/pages/ProjectPlaceholder"
 import { Presenter } from "@/pages/Presenter"
 import { Home } from "@/pages/Home"
 import { useRoute } from "@/router"
+import { ThemeProvider } from "@/theme/ThemeProvider"
 
 function Routes() {
   const route = useRoute()
@@ -22,9 +23,11 @@ function Routes() {
 
 export default function App() {
   return (
-    <ErrorBoundary>
-      <Routes />
-      <Toaster />
-    </ErrorBoundary>
+    <ThemeProvider>
+      <ErrorBoundary>
+        <Routes />
+        <Toaster />
+      </ErrorBoundary>
+    </ThemeProvider>
   )
 }
