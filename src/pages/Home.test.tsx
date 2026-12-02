@@ -1,11 +1,16 @@
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { encodeString } from "@/model/codec"
 import { listProjects, saveProject } from "@/store/library"
 import { getDb } from "@/store/db"
 import { createProject } from "./createProject"
 import { Home } from "./Home"
+import App from "@/App"
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 beforeEach(async () => {
   await (await getDb()).clear("projects")
@@ -98,5 +103,16 @@ describe("Home", () => {
     const dialog = await screen.findByRole("dialog")
     await user.click(within(dialog).getByRole("button", { name: "Delete" }))
     await waitFor(async () => expect(await listProjects()).toHaveLength(0))
+  })
+
+  it("create then editor works when storage is unavailable", async () => {
+    vi.stubGlobal("indexedDB", undefined)
+    const user = userEvent.setup()
+    render(<App />)
+    expect(await screen.findByText(/can't be saved/i)).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: /new project/i }))
+    await user.type(await screen.findByLabelText("Name"), "Volatile")
+    await user.click(screen.getByRole("button", { name: "Create" }))
+    expect(await screen.findByText(/Editor placeholder: Volatile/)).toBeInTheDocument()
   })
 })

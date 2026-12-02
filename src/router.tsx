@@ -10,7 +10,13 @@ export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, "") || "/"
   if (path === "/") return { name: "home" }
   const m = /^\/p\/([^/]+)\/(edit|present)$/.exec(path)
-  if (m) return { name: m[2] as "edit" | "present", id: decodeURIComponent(m[1]) }
+  if (m) {
+    try {
+      return { name: m[2] as "edit" | "present", id: decodeURIComponent(m[1]) }
+    } catch {
+      return { name: "notFound" }
+    }
+  }
   return { name: "notFound" }
 }
 

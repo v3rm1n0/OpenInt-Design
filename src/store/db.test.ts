@@ -51,4 +51,13 @@ describe("library", () => {
     expect(persistenceAvailable()).toBe(false)
     await expect(saveProject(mk("x", "X"))).resolves.toBeUndefined()
   })
+
+  it("keeps projects in memory for the session without indexedDB", async () => {
+    vi.stubGlobal("indexedDB", undefined)
+    await saveProject(mk("mem1", "Mem"))
+    expect((await loadProject("mem1"))?.name).toBe("Mem")
+    expect((await listProjects()).map((p) => p.id)).toContain("mem1")
+    await deleteProject("mem1")
+    expect(await loadProject("mem1")).toBeUndefined()
+  })
 })

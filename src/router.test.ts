@@ -9,4 +9,8 @@ describe("parseRoute", () => {
     expect(parseRoute("#/p/abc/present")).toEqual({ name: "present", id: "abc" })
     expect(parseRoute("#/nope")).toEqual({ name: "notFound" })
   })
+
+  it("returns notFound for a malformed escape instead of throwing", () => {
+    expect(parseRoute("#/p/%E0%A4%A/edit")).toEqual({ name: "notFound" })
+  })
 })

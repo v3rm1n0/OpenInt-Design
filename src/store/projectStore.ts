@@ -44,14 +44,8 @@ const pruneSelection = (sel: string[], p: Project) => {
 }
 
 async function persist(project: Project) {
-  let ok = persistenceAvailable()
-  if (ok) {
-    try {
-      await saveProject(project)
-    } catch {
-      ok = false
-    }
-  }
+  await saveProject(project)
+  const ok = persistenceAvailable()
   if (useProject.getState().persistenceOk !== ok) useProject.setState({ persistenceOk: ok })
 }
 
