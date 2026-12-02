@@ -18,17 +18,21 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # Action major versions were pinned from memory; check them on the first run
       - uses: actions/checkout@v4
-      # Pinned to the v31 major tag; bump deliberately
       - uses: cachix/install-nix-action@v31
         with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
           extra_nix_config: experimental-features = nix-command flakes
       - run: nix develop -c pnpm install --frozen-lockfile
       - run: nix develop -c pnpm test
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Compute base path
+        run: |
+          BASE="${{ steps.pages.outputs.base_path }}/"
+          echo "BASE_PATH=${BASE//\/\//\/}" >> "$GITHUB_ENV"
       - run: nix develop -c pnpm build
-        env:
-          BASE_PATH: /${{ github.event.repository.name }}/
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
