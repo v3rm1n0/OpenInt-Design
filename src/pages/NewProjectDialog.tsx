@@ -3,9 +3,10 @@ import { ResponsiveDialog } from "@/components/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { prepareImage } from "@/lib/image"
 import { navigate } from "@/router"
 import { saveProject } from "@/store/library"
-import { checkImageFile, createProject, readAsDataUrl, verifyImage } from "./createProject"
+import { checkImageFile, createProject, readAsDataUrl } from "./createProject"
 
 interface Props {
   open: boolean
@@ -38,8 +39,8 @@ function NewProjectForm({ onOpenChange }: Pick<Props, "onOpenChange">) {
     try {
       let image: string | undefined
       if (mode === "plan" && file) {
-        image = await readAsDataUrl(file)
-        await verifyImage(image)
+        // Not yet calibrated (pxPerCm 1), so the downscale factor needs no compensation.
+        image = (await prepareImage(await readAsDataUrl(file), file.type)).dataUrl
       }
       const project = createProject(name.trim(), mode, image)
       try {

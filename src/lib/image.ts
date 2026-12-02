@@ -12,7 +12,7 @@ export interface ImageDeps {
 
 export function targetSize(width: number, height: number, max = MAX_SIDE) {
   const long = Math.max(width, height)
-  if (long <= max) return { width, height, factor: 1 }
+  if (!(long > max)) return { width, height, factor: 1 }
   const factor = max / long
   return { width: Math.max(1, Math.round(width * factor)), height: Math.max(1, Math.round(height * factor)), factor }
 }

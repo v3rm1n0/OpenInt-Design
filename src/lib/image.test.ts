@@ -18,7 +18,7 @@ function deps(size: { width: number; height: number }, encode: (type: string, q?
   return {
     calls,
     load: async () => size,
-    encode: (w, h, type, q) => {
+    encode: (_w, _h, type, q) => {
       calls.push([type, q])
       return encode(type, q)
     },
