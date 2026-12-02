@@ -4,6 +4,7 @@ import { DimensionLabel } from "@/canvas/DimensionLabel"
 import { ObjectView } from "@/canvas/ObjectView"
 import { OpeningView } from "@/canvas/OpeningView"
 import { SelectionHandles } from "@/canvas/SelectionHandles"
+import { WallHandles } from "@/canvas/WallHandles"
 import { WallView } from "@/canvas/WallView"
 import { Viewport, type ViewportPointerEvent } from "@/canvas/Viewport"
 import type { Camera } from "@/canvas/camera"
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils"
 import type { Obj, Opening, Unit, Wall } from "@/model/types"
 import { loadProject } from "@/store/library"
 import { useProject } from "@/store/projectStore"
+import { Inspector } from "./Inspector"
 import { Toolbar } from "./Toolbar"
 import { labelTool } from "./tools/labelTool"
 import { objectTool } from "./tools/objectTool"
@@ -32,6 +34,7 @@ const Layers = memo(function Layers({
   openings,
   objects,
   overrides,
+  selection,
   unit,
   zoom,
   showDims,
@@ -40,14 +43,15 @@ const Layers = memo(function Layers({
   openings: Opening[]
   objects: Obj[]
   overrides?: Record<string, Partial<Obj>>
+  selection: string[]
   unit: Unit
   zoom: number
   showDims: boolean
 }) {
   return (
     <>
-      <WallView walls={walls} openings={openings} />
-      <OpeningView openings={openings} walls={walls} unit={unit} zoom={zoom} showDims={showDims} />
+      <WallView walls={walls} openings={openings} selection={selection} zoom={zoom} />
+      <OpeningView openings={openings} walls={walls} unit={unit} zoom={zoom} showDims={showDims} selection={selection} />
       <ObjectView objects={objects} zoom={zoom} overrides={overrides} />
       {showDims &&
         walls.map((w) => (
@@ -204,8 +208,13 @@ function EditorBody({ id }: { id: string }) {
   if (!project || project.id !== id) return null
 
   const overrides = handler.overrides?.()
+  const scene = handler.scene?.()
+  const walls = scene?.walls ?? project.walls
+  const openings = scene?.openings ?? project.openings
   const selected = tool === "select" && selection.length === 1 ? project.objects.find((o) => o.id === selection[0]) : undefined
   const selectedShown = selected && overrides?.[selected.id] ? { ...selected, ...overrides[selected.id] } : selected
+
+  const selectedWall = tool === "select" && selection.length === 1 ? walls.find((w) => w.id === selection[0]) : undefined
 
   const { setUnit } = useProject.getState()
 
@@ -254,8 +263,9 @@ function EditorBody({ id }: { id: string }) {
         <div ref={area} className="relative min-h-0 min-w-0 flex-1">
           {camera && (
           <Viewport camera={camera} onCamera={setCamera} onPointer={onPointer}>
-            <Layers walls={project.walls} openings={project.openings} objects={project.objects} overrides={overrides} unit={project.unit} zoom={camera.zoom} showDims={showDims} />
+            <Layers walls={walls} openings={openings} objects={project.objects} overrides={overrides} selection={selection} unit={project.unit} zoom={camera.zoom} showDims={showDims} />
             {selectedShown && <SelectionHandles obj={selectedShown} zoom={camera.zoom} />}
+            {selectedWall && <WallHandles wall={selectedWall} zoom={camera.zoom} />}
             {handler.preview?.(makeCtx())}
           </Viewport>
           )}
@@ -273,6 +283,7 @@ function EditorBody({ id }: { id: string }) {
             </button>
           )}
         </div>
+        <Inspector />
         <Toolbar tool={tool} onTool={changeTool} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} canDelete={selection.length > 0} onDelete={deleteSelection} />
       </div>
     </div>

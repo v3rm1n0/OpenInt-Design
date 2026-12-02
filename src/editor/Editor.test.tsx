@@ -50,4 +50,27 @@ describe("Editor", () => {
     tap(100, 100)
     expect(screen.getAllByTestId("wall")).toHaveLength(1)
   })
+
+  it("tapping a wall highlights it, shows its inspector and handles; tapping empty clears", async () => {
+    const p = createProject("Flat", "scratch")
+    p.unit = "cm"
+    p.walls.push({ id: "w1", a: { x: 0, y: 0 }, b: { x: 300, y: 0 }, thickness: 10, color: "#999" })
+    await saveProject(p)
+    const { container } = render(<Editor id={p.id} />)
+    await screen.findByRole("button", { name: "Wall" })
+    const svg = container.querySelector("svg.select-none")!
+    const tap = (x: number, y: number) => {
+      const o = { pointerId: 1, clientX: x, clientY: y, pointerType: "touch", button: 0 }
+      fireEvent.pointerDown(svg, o)
+      fireEvent.pointerUp(svg, o)
+    }
+    expect(screen.queryByTestId("wall-selected")).toBeNull()
+    tap(490, 300)
+    expect(screen.getByTestId("wall-selected")).toBeInTheDocument()
+    expect(screen.getAllByTestId("wall-handle")).toHaveLength(2)
+    expect(screen.getByLabelText("Thickness")).toHaveValue("10 cm")
+    tap(490, 100)
+    expect(screen.queryByTestId("wall-selected")).toBeNull()
+    expect(screen.queryByLabelText("Thickness")).toBeNull()
+  })
 })
