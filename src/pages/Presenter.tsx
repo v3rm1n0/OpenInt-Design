@@ -3,7 +3,10 @@ import { ArrowLeft, Maximize2, Minimize2, Scan, SlidersHorizontal } from "lucide
 import { useImageSize } from "@/canvas/BackgroundView"
 import { SceneView } from "@/canvas/SceneView"
 import { fitCamera, recenterOnResize, type Camera } from "@/canvas/camera"
-import { cn } from "@/lib/utils"
+import { Hint } from "@/components/Hint"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Toggle } from "@/components/ui/toggle"
+import { ThemeToggle } from "@/theme/ThemeToggle"
 import type { Project } from "@/model/types"
 import { loadProject } from "@/store/library"
 import { useProject } from "@/store/projectStore"
@@ -166,8 +169,6 @@ function PresenterBody({ project }: { project: Project }) {
     { key: "rooms", label: "Room areas", hint: "Areas are measured to wall centrelines" },
   ]
 
-  const barButton = "flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-2 text-sm font-medium hover:bg-muted"
-
   return (
     <div className="fixed inset-0 bg-background text-foreground">
       <div
@@ -215,44 +216,40 @@ function PresenterBody({ project }: { project: Project }) {
       </div>
       {barVisible && (
         <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-stretch gap-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]">
-          <header className="pointer-events-auto flex items-center gap-0.5 rounded-xl border bg-background/90 p-1 shadow backdrop-blur">
-            <a href={`#/p/${encodeURIComponent(project.id)}/edit`} aria-label="Back to editor" className={barButton}>
-              <ArrowLeft className="size-5" />
-            </a>
+          <header className="pointer-events-auto flex items-center gap-1 rounded-xl border bg-background/90 p-1 shadow-sm backdrop-blur">
+            <Hint label="Back to editor">
+              <a href={`#/p/${encodeURIComponent(project.id)}/edit`} aria-label="Back to editor" className={buttonVariants({ variant: "ghost", size: "icon-touch" })}>
+                <ArrowLeft />
+              </a>
+            </Hint>
             <h1 className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{project.name}</h1>
-            <button type="button" aria-label="Fit" onClick={fit} className={barButton}>
-              <Scan className="size-5" />
-            </button>
+            <Hint label="Fit to screen">
+              <Button variant="ghost" size="icon-touch" aria-label="Fit" onClick={fit}>
+                <Scan />
+              </Button>
+            </Hint>
             {fullscreenOk && (
-              <button type="button" aria-label="Fullscreen" aria-pressed={fullscreen} onClick={toggleFullscreen} className={barButton}>
-                {fullscreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
-              </button>
+              <Hint label={fullscreen ? "Exit fullscreen" : "Fullscreen"}>
+                <Toggle size="icon-touch" aria-label="Fullscreen" pressed={fullscreen} onPressedChange={toggleFullscreen}>
+                  {fullscreen ? <Minimize2 /> : <Maximize2 />}
+                </Toggle>
+              </Hint>
             )}
-            <button
-              type="button"
-              aria-label="View options"
-              aria-expanded={optionsOpen}
-              onClick={() => setOptionsOpen((v) => !v)}
-              className={cn(barButton, optionsOpen && "bg-muted")}
-            >
-              <SlidersHorizontal className="size-5" />
-            </button>
+            <ThemeToggle />
+            <Hint label="View options">
+              <Button variant="ghost" size="icon-touch" aria-label="View options" aria-expanded={optionsOpen} onClick={() => setOptionsOpen((v) => !v)}>
+                <SlidersHorizontal />
+              </Button>
+            </Hint>
           </header>
           {optionsOpen && (
-            <div role="group" aria-label="View options" className="pointer-events-auto flex flex-wrap gap-1 self-end rounded-xl border bg-background/95 p-1 shadow backdrop-blur">
+            <div role="group" aria-label="View options" className="pointer-events-auto flex flex-wrap justify-end gap-1 self-end rounded-xl border bg-background/95 p-1 shadow-sm backdrop-blur">
               {toggles
                 .filter((t) => !t.hidden)
                 .map((t) => (
-                  <button
-                    key={t.key}
-                    type="button"
-                    aria-pressed={options[t.key]}
-                    title={t.hint}
-                    onClick={() => set(t.key)}
-                    className={cn("min-h-11 min-w-11 rounded-lg border px-3 text-sm font-medium", options[t.key] ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
-                  >
+                  <Toggle key={t.key} variant="outline" size="touch" pressed={options[t.key]} title={t.hint} onPressedChange={() => set(t.key)}>
                     {t.label}
-                  </button>
+                  </Toggle>
                 ))}
             </div>
           )}
