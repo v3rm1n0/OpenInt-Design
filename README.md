@@ -61,11 +61,11 @@ A current Chrome, Edge, Safari or Firefox is expected. IndexedDB is required for
 
 ## Using the editor
 
-Pick a tool from the toolbar: Select, Wall, Door, Window, Walkway, Block, Circle, Label. Undo, Redo and Delete are pinned at the end of the toolbar, outside the scrolling tool row on small screens. On small screens the Plan button toggles the plan panel, where you can add or adjust the background image.
+Pick a tool from the toolbar: Select, Wall, Door, Window, Walkway, Furniture, Circle, Label. Undo, Redo and Delete are pinned at the end of the toolbar, outside the scrolling tool row on small screens. On small screens the Plan button toggles the plan panel, where you can add or adjust the background image.
 
 - Wall: tap to place each corner. Tapping the last corner again ends the chain; tapping the first corner closes the room. The Done button or Escape also ends the chain.
 - Door, Window, Walkway: tap a wall to place one.
-- Block, Circle: tap the canvas to place, then edit in the inspector.
+- Furniture, Circle: tap the canvas to place, then edit in the inspector.
 - Label: tap an existing wall or object; it is selected and its label field in the inspector gets focus. Wall labels are drawn along the wall, opposite its length.
 - Snap: the magnet button in the header turns grid, angle and wall-edge snapping on or off (on by default). Snapping to existing wall endpoints always stays on so rooms close. A new wall point near the body of another wall snaps onto it to form a T-junction, and room detection splits the wall there.
 - Calibration: after tapping two points and entering their distance, "Also scale the drawing" (on by default when something is drawn) rescales the walls, openings and objects with the image, as one undo step.

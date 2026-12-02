@@ -182,7 +182,7 @@ export function Inspector({
   if (selection.length > 1) title = `${selection.length} selected`
   else if (wall) title = `Wall · ${formatLength(wallLength(wall), project.unit)}`
   else if (opening) title = `${cap(opening.kind)} · ${formatLength(opening.width, project.unit)}`
-  else if (obj) title = `${obj.label || cap(obj.kind)} · ${obj.kind === "circle" ? "⌀" : ""}${formatLength(obj.w, project.unit)}`
+  else if (obj) title = `${obj.label || (obj.kind === "block" ? "Furniture" : cap(obj.kind))} · ${obj.kind === "circle" ? "⌀" : ""}${formatLength(obj.w, project.unit)}`
 
   let body: React.ReactNode = <Summary project={project} />
   if (selection.length > 1) {

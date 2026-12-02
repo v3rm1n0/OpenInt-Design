@@ -8,7 +8,7 @@ export const TOOL_BUTTONS: { tool: Tool; label: string; icon: LucideIcon }[] = [
   { tool: "door", label: "Door", icon: DoorOpen },
   { tool: "window", label: "Window", icon: AppWindow },
   { tool: "walkway", label: "Walkway", icon: MoveHorizontal },
-  { tool: "block", label: "Block", icon: Square },
+  { tool: "block", label: "Furniture", icon: Square },
   { tool: "circle", label: "Circle", icon: Circle },
   { tool: "label", label: "Label", icon: Tag },
 ]
