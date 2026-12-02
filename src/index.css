@@ -81,6 +81,16 @@
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: oklch(0.708 0 0);
+    /* Canvas chrome. User-chosen wall/object colours are drawn as stored; these only cover defaults and overlays. */
+    --canvas-bg: var(--background);
+    --grid-minor: oklch(0.922 0 0 / 60%);
+    --grid-major: oklch(0.556 0 0 / 30%);
+    --wall-outline: oklch(0 0 0 / 18%);
+    --object-stroke: oklch(0 0 0 / 45%);
+    --dimension-text: var(--foreground);
+    --dimension-halo: var(--background);
+    --selection: #2563eb;
+    --handle-fill: #ffffff;
 }
 
 .dark {
@@ -115,6 +125,15 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+    --canvas-bg: var(--background);
+    --grid-minor: oklch(1 0 0 / 6%);
+    --grid-major: oklch(1 0 0 / 14%);
+    --wall-outline: oklch(1 0 0 / 40%);
+    --object-stroke: oklch(1 0 0 / 35%);
+    --dimension-text: var(--foreground);
+    --dimension-halo: var(--background);
+    --selection: #60a5fa;
+    --handle-fill: oklch(0.205 0 0);
 }
 
 @layer base {

@@ -28,8 +28,8 @@ export function ScreenText({
       fontSize={fontPx / zoom}
       textAnchor="middle"
       dominantBaseline="central"
-      fill="var(--foreground)"
-      stroke="var(--background)"
+      fill="var(--dimension-text)"
+      stroke="var(--dimension-halo)"
       strokeWidth={3 / zoom}
       strokeLinejoin="round"
       paintOrder="stroke"

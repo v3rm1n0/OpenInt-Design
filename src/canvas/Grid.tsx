@@ -5,7 +5,7 @@ const MINOR_CM = 10
 const MAJOR_CM = 100
 const MIN_PX = 8
 
-function Lines({ id, camera, cm, stroke, opacity }: { id: string; camera: Camera; cm: number; stroke: string; opacity: number }) {
+function Lines({ id, camera, cm, stroke }: { id: string; camera: Camera; cm: number; stroke: string }) {
   const s = cm * camera.zoom
   if (s < MIN_PX) return null
   const mod = (v: number) => ((v % s) + s) % s
@@ -16,7 +16,6 @@ function Lines({ id, camera, cm, stroke, opacity }: { id: string; camera: Camera
           d={`M 0 0.5 H ${s} M 0.5 0 V ${s}`}
           fill="none"
           stroke={stroke}
-          strokeOpacity={opacity}
           strokeWidth={1}
           vectorEffect="non-scaling-stroke"
         />
@@ -31,8 +30,8 @@ export function Grid({ camera }: { camera: Camera }) {
   const uid = useId().replace(/:/g, "")
   return (
     <svg width="100%" height="100%" className="pointer-events-none" aria-hidden>
-      <Lines id={`${uid}-minor`} camera={camera} cm={MINOR_CM} stroke="var(--border)" opacity={0.6} />
-      <Lines id={`${uid}-major`} camera={camera} cm={MAJOR_CM} stroke="var(--muted-foreground)" opacity={0.3} />
+      <Lines id={`${uid}-minor`} camera={camera} cm={MINOR_CM} stroke="var(--grid-minor)" />
+      <Lines id={`${uid}-major`} camera={camera} cm={MAJOR_CM} stroke="var(--grid-major)" />
     </svg>
   )
 }

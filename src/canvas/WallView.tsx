@@ -8,7 +8,7 @@ const NO_IDS: string[] = []
 
 export const wallMaskId = (wallId: string) => `wallmask-${wallId}`
 
-export const SELECTION_COLOR = "#2563eb"
+export const SELECTION_COLOR = "var(--selection)"
 
 const endKey = (p: { x: number; y: number }) => `${Math.round(p.x * 10)},${Math.round(p.y * 10)}`
 

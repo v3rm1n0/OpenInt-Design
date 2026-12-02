@@ -39,7 +39,7 @@ export function Viewport({ camera, onCamera, onPointer, readOnly, getCursor, gri
   return (
     <svg
       ref={ref}
-      className="block size-full select-none"
+      className="block size-full bg-(--canvas-bg) select-none"
       style={{ touchAction: "none" }}
       {...handlers}
     >

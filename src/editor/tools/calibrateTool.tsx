@@ -85,8 +85,8 @@ export function calibrateTool({
                 y={(p1.y + end.y) / 2 - 10 * k}
                 fontSize={13 * k}
                 textAnchor="middle"
-                fill="var(--foreground)"
-                stroke="var(--background)"
+                fill="var(--dimension-text)"
+                stroke="var(--dimension-halo)"
                 strokeWidth={3 * k}
                 paintOrder="stroke"
               >

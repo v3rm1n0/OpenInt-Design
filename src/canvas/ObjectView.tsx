@@ -4,7 +4,7 @@ import { safeColor } from "@/lib/safeColor"
 import type { Obj } from "@/model/types"
 
 const LABEL_PX = 13
-const STROKE = { stroke: "rgba(0,0,0,0.45)", strokeWidth: 1, vectorEffect: "non-scaling-stroke" as const }
+const STROKE = { stroke: "var(--object-stroke)", strokeWidth: 1, vectorEffect: "non-scaling-stroke" as const }
 
 const ObjectItem = memo(function ObjectItem({ obj: o, zoom, showLabel }: { obj: Obj; zoom: number; showLabel: boolean }) {
   return (

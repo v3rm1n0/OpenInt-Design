@@ -5,15 +5,15 @@ import { HANDLE_HIT_PX, HANDLE_VISUAL_PX, localHandles } from "./objectGeometry"
 export function SelectionHandles({ obj: o, zoom }: { obj: Obj; zoom: number }) {
   const h = localHandles(o, zoom)
   const px = 1 / zoom
-  const knob = { fill: "#fff", stroke: "#2563eb", strokeWidth: 2, vectorEffect: "non-scaling-stroke" as const }
+  const knob = { fill: "var(--handle-fill)", stroke: "var(--selection)", strokeWidth: 2, vectorEffect: "non-scaling-stroke" as const }
   return (
     <g transform={`translate(${o.x} ${o.y}) rotate(${o.rotation})`} data-testid="selection-handles">
       {o.kind === "circle" ? (
-        <ellipse rx={o.w / 2} ry={o.h / 2} fill="none" stroke="#2563eb" strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+        <ellipse rx={o.w / 2} ry={o.h / 2} fill="none" stroke="var(--selection)" strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
       ) : (
-        <rect x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} fill="none" stroke="#2563eb" strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+        <rect x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} fill="none" stroke="var(--selection)" strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
       )}
-      <line x1={0} y1={-o.h / 2} x2={h.rotate.x} y2={h.rotate.y} stroke="#2563eb" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+      <line x1={0} y1={-o.h / 2} x2={h.rotate.x} y2={h.rotate.y} stroke="var(--selection)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
       {[
         { id: "resize", p: h.resize },
         { id: "rotate", p: h.rotate },
