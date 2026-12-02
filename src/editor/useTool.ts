@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import type { Camera } from "@/canvas/camera"
 import type { ViewportPointerEvent } from "@/canvas/Viewport"
-import type { Obj, Project } from "@/model/types"
+import type { Obj, Opening, Project, Wall } from "@/model/types"
 import type { useProject } from "@/store/projectStore"
 
 export type Tool = "select" | "wall" | "door" | "window" | "walkway" | "block" | "circle" | "label" | "measure"
@@ -20,6 +20,8 @@ export interface ToolHandler {
   preview?(ctx: ToolCtx): ReactNode
   /** Live, uncommitted object changes to render while a gesture is in progress. */
   overrides?(): Record<string, Partial<Obj>>
+  /** Live, uncommitted wall/opening changes (full replacement lists) to render during a gesture. */
+  scene?(): { walls?: Wall[]; openings?: Opening[] } | undefined
   /** Abort transient state (tool change, Esc, "Done"). */
   reset?(): void
   /** True while a multi-step gesture is in progress. */

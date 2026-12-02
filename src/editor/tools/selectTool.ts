@@ -1,12 +1,18 @@
 import { panBy } from "@/canvas/camera"
-import { hitHandle, hitTopmost, moveObject, resizeObject, rotateObject } from "@/canvas/objectGeometry"
-import type { Obj, Vec2 } from "@/model/types"
+import { hitHandle, moveObject, resizeObject, rotateObject } from "@/canvas/objectGeometry"
+import { clampOpening, planEndpointMove, projectOnWall, snapPoint } from "@/model/geometry"
+import type { Obj, Opening, Vec2, Wall } from "@/model/types"
 import type { ToolHandler } from "../useTool"
+import { hitScene, type Hit } from "./hitTest"
 import { TAP_SLOP_PX } from "./tapGesture"
 
-const TOLERANCE_PX = 8
+const GRID = 10
+const SNAP_PX = 12
+const OVERLAP_CM = 1
+export const WALL_HANDLE_HIT_PX = 44
 
-type Mode = "move" | "resize" | "rotate" | "empty"
+type Scene = { walls?: Wall[]; openings?: Opening[] }
+type Mode = "move" | "resize" | "rotate" | "pan" | "endpoint" | "slide"
 interface Down {
   id: number
   mode: Mode
@@ -14,8 +20,16 @@ interface Down {
   startWorld: Vec2
   prev: Vec2
   target?: Obj
+  /** Tap target for "pan" mode: a tap selects it, a drag pans the view. */
+  hit?: Hit
+  wall?: Wall
+  which?: "a" | "b"
+  opening?: Opening
+  grab?: number
+  to?: Vec2
   moved: boolean
   patch?: Partial<Obj>
+  scene?: Scene
 }
 
 export function selectTool(): ToolHandler {
@@ -36,26 +50,47 @@ export function selectTool(): ToolHandler {
     reset() {
       down = null
     },
-    isActive: () => !!down?.moved && down.mode !== "empty",
+    isActive: () => !!down?.moved && down.mode !== "pan",
     showsDone: () => false,
     overrides: () => {
       if (!down?.moved || !down.target || !down.patch) return NONE
       if (cached?.d !== down || cached.patch !== down.patch) cached = { d: down, patch: down.patch, value: { [down.target.id]: down.patch } }
       return cached.value
     },
+    scene: () => (down?.moved ? down.scene : undefined),
     onPointer(e, ctx) {
-      const { objects } = ctx.project
+      const { project } = ctx
+      const zoom = ctx.camera.zoom
       if (e.type === "down") {
         const base = { id: e.pointerId, start: e.screen, startWorld: e.world, prev: e.screen, moved: false }
         const sel = ctx.actions.selection
-        const selected = sel.length === 1 ? objects.find((o) => o.id === sel[0]) : undefined
-        const handle = selected && hitHandle(selected, e.world, ctx.camera.zoom)
-        if (selected && handle) {
-          down = { ...base, mode: handle, target: selected }
+        const only = sel.length === 1 ? sel[0] : undefined
+        const selectedObj = project.objects.find((o) => o.id === only)
+        const handle = selectedObj && hitHandle(selectedObj, e.world, zoom)
+        if (selectedObj && handle) {
+          down = { ...base, mode: handle, target: selectedObj }
           return true
         }
-        const hit = hitTopmost(objects, e.world, TOLERANCE_PX / ctx.camera.zoom)
-        down = hit ? { ...base, mode: "move", target: hit } : { ...base, mode: "empty" }
+        const selectedWall = project.walls.find((w) => w.id === only)
+        if (selectedWall) {
+          const r = WALL_HANDLE_HIT_PX / 2 / zoom
+          const da = Math.hypot(selectedWall.a.x - e.world.x, selectedWall.a.y - e.world.y)
+          const db = Math.hypot(selectedWall.b.x - e.world.x, selectedWall.b.y - e.world.y)
+          if (Math.min(da, db) <= r) {
+            down = { ...base, mode: "endpoint", wall: selectedWall, which: da <= db ? "a" : "b" }
+            return true
+          }
+        }
+        const hit = hitScene(project, e.world, zoom)
+        if (hit?.kind === "object") {
+          down = { ...base, mode: "move", target: project.objects.find((o) => o.id === hit.id) }
+        } else if (hit?.kind === "opening" && hit.id === only) {
+          const opening = project.openings.find((o) => o.id === hit.id)!
+          const wall = project.walls.find((w) => w.id === opening.wallId)!
+          down = { ...base, mode: "slide", opening, wall, grab: projectOnWall(e.world, wall).offset - opening.offset }
+        } else {
+          down = { ...base, mode: "pan", hit }
+        }
         return true
       }
       if (!down || down.id !== e.pointerId) return
@@ -63,8 +98,32 @@ export function selectTool(): ToolHandler {
       if (e.type === "move") {
         if (!d.moved && Math.hypot(e.screen.x - d.start.x, e.screen.y - d.start.y) >= TAP_SLOP_PX) d.moved = true
         if (!d.moved) return
-        if (d.mode === "empty") ctx.setCamera(panBy(ctx.camera, e.screen.x - d.prev.x, e.screen.y - d.prev.y))
-        else d.patch = compute(d, e.world)
+        if (d.mode === "pan") ctx.setCamera(panBy(ctx.camera, e.screen.x - d.prev.x, e.screen.y - d.prev.y))
+        else if (d.mode === "endpoint") {
+          const wall = d.wall!
+          const plan0 = project.walls.filter((w) => w.id !== wall.id)
+          const to = snapPoint(e.world, { grid: GRID, walls: plan0, threshold: SNAP_PX / zoom })
+          const plan = planEndpointMove(project, wall.id, d.which!, to)
+          d.to = plan ? to : undefined
+          if (plan) {
+            const w = new Map(plan.walls.map((x) => [x.id, x]))
+            const o = new Map(plan.openings.map((x) => [x.id, x]))
+            d.scene = {
+              walls: project.walls.map((x) => w.get(x.id) ?? x),
+              openings: project.openings.map((x) => o.get(x.id) ?? x),
+            }
+          } else d.scene = undefined
+        } else if (d.mode === "slide") {
+          const o = d.opening!
+          const w = d.wall!
+          const offset = clampOpening({ ...o, offset: projectOnWall(e.world, w).offset - d.grab! }, w).offset
+          const clash = project.openings.some(
+            (x) => x.id !== o.id && x.wallId === o.wallId && Math.min(x.offset + x.width, offset + o.width) - Math.max(x.offset, offset) > OVERLAP_CM,
+          )
+          if (!clash && offset !== (d.scene?.openings?.find((x) => x.id === o.id)?.offset ?? o.offset)) {
+            d.scene = { openings: project.openings.map((x) => (x.id === o.id ? { ...x, offset } : x)) }
+          }
+        } else d.patch = compute(d, e.world)
         d.prev = e.screen
         return
       }
@@ -72,10 +131,17 @@ export function selectTool(): ToolHandler {
       if (e.cancelled) return
       if (!d.moved) {
         if (d.mode === "move" && d.target) ctx.actions.select([d.target.id])
-        else if (d.mode === "empty") ctx.actions.select([])
+        else if (d.mode === "pan") ctx.actions.select(d.hit ? [d.hit.id] : [])
+        else if (d.mode === "endpoint" && d.wall) ctx.actions.select([d.wall.id])
+        else if (d.mode === "slide" && d.opening) ctx.actions.select([d.opening.id])
         return
       }
-      if (d.target && d.patch) {
+      if (d.mode === "endpoint") {
+        if (d.to) ctx.actions.moveWallEndpoint(d.wall!.id, d.which!, d.to)
+      } else if (d.mode === "slide") {
+        const next = d.scene?.openings?.find((x) => x.id === d.opening!.id)
+        if (next && next.offset !== d.opening!.offset) ctx.actions.updateOpening(next.id, { offset: next.offset })
+      } else if (d.target && d.patch) {
         const o = d.target
         const changed = (Object.keys(d.patch) as (keyof Obj)[]).some((k) => o[k] !== d.patch![k])
         if (changed) ctx.actions.updateObject(d.target.id, d.patch)

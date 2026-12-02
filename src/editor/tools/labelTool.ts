@@ -1,14 +1,17 @@
 import { hitTopmost } from "@/canvas/objectGeometry"
 import type { ToolHandler } from "../useTool"
+import { useEditorUi } from "../editorUi"
+import { hitWalls, OBJECT_TOLERANCE_PX } from "./hitTest"
 import { tapGesture } from "./tapGesture"
-
-const TOLERANCE_PX = 8
 
 export function labelTool(): ToolHandler {
   return tapGesture((world, ctx) => {
-    const hit = hitTopmost(ctx.project.objects, world, TOLERANCE_PX / ctx.camera.zoom)
-    if (!hit) return
-    ctx.actions.select([hit.id])
+    const { zoom } = ctx.camera
+    const target =
+      hitTopmost(ctx.project.objects, world, OBJECT_TOLERANCE_PX / zoom) ?? hitWalls(ctx.project.walls, world, zoom)
+    if (!target) return
+    ctx.actions.select([target.id])
+    useEditorUi.getState().requestLabelFocus()
     ctx.setTool("select")
   })
 }
