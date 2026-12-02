@@ -45,18 +45,19 @@ Both formats hold the same project data. The file (`.openint.json`) includes the
 
 ## Deploying to GitHub Pages
 
-`.github/workflows/deploy.yml` builds and deploys on every push to `main`, and can be run by hand. In the repository settings, set Pages, Source to "GitHub Actions". The workflow builds with `BASE_PATH` set to `/<repository name>/`, so the site works from `https://<user>.github.io/<repository name>/`.
+`.github/workflows/deploy.yml` builds and deploys on every push to `main`, and can be run by hand. In the repository settings, set Pages, Source to "GitHub Actions". The workflow reads the base path from `actions/configure-pages` and passes it to the build as `BASE_PATH`. A project repository is served from `https://<user>.github.io/<repository name>/`, so the base is `/<repository name>/`. A user or organisation site (a repository named `<user>.github.io`) is served from the root, so the base is `/`.
 
 ## Browser support
 
-A current Chrome, Edge, Safari or Firefox is expected. IndexedDB is required for saving projects. In private browsing modes where it is unavailable, the app falls back to in-memory storage and shows a warning; projects are lost when the tab closes, so export anything you want to keep. Installing as an app and offline use need service worker support.
+A current Chrome, Edge, Safari or Firefox is expected. IndexedDB is required for saving projects. Where it is unavailable or fails (some private browsing modes), projects are kept in memory for the session and a warning banner ("Projects can't be saved in this browser mode") appears on the project list and in the editor. They are lost when the tab closes, so export anything you want to keep. Installing as an app and offline use need service worker support.
 
 ## Using the editor
 
-Pick a tool from the toolbar: Select, Wall, Door, Window, Walkway, Block, Circle, Label. Plan opens the project panel on small screens, and Undo, Redo and Delete sit at the end of the toolbar.
+Pick a tool from the toolbar: Select, Wall, Door, Window, Walkway, Block, Circle, Label. Undo, Redo and Delete sit at the end of the toolbar. On small screens a Plan button appears when the project has a background image and toggles the background panel.
 
-- Wall: tap to place each corner. Tapping the first corner again closes the room; switch tools to stop drawing.
+- Wall: tap to place each corner. Tapping the last corner again ends the chain; tapping the first corner closes the room. The Done button or Escape also ends the chain.
 - Door, Window, Walkway: tap a wall to place one.
 - Block, Circle, Label: tap the canvas to place, then edit in the inspector.
 - Select: tap an item to select it, drag to move it, use the handles to resize or reshape.
-- Drag the canvas to pan; pinch to zoom. On desktop use the mouse wheel to zoom.
+- Drag the canvas to pan; pinch to zoom. With a mouse, use the wheel to zoom and a non-primary button drag to pan.
+- Keyboard: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo, Delete or Backspace removes the selection, Escape cancels the current drawing.
