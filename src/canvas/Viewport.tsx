@@ -12,12 +12,15 @@ export interface ViewportProps {
   onPointer?: (e: ViewportPointerEvent) => boolean | void
   readOnly?: boolean
   grid?: boolean
+  /** World-space content drawn beneath the grid (e.g. a floor plan image). */
+  underlay?: ReactNode
   children?: ReactNode
 }
 
-export function Viewport({ camera, onCamera, onPointer, readOnly, grid = true, children }: ViewportProps) {
+export function Viewport({ camera, onCamera, onPointer, readOnly, grid = true, underlay, children }: ViewportProps) {
   const ref = useRef<SVGSVGElement>(null)
   const handlers = useGestures(ref, { camera, onCamera, onPointer, readOnly })
+  const t = `scale(${camera.zoom}) translate(${-camera.x} ${-camera.y})`
   return (
     <svg
       ref={ref}
@@ -25,8 +28,9 @@ export function Viewport({ camera, onCamera, onPointer, readOnly, grid = true, c
       style={{ touchAction: "none" }}
       {...handlers}
     >
+      {underlay && <g transform={t}>{underlay}</g>}
       {grid && <Grid camera={camera} />}
-      <g transform={`scale(${camera.zoom}) translate(${-camera.x} ${-camera.y})`}>{children}</g>
+      <g transform={t}>{children}</g>
     </svg>
   )
 }

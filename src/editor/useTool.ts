@@ -1,10 +1,10 @@
 import type { ReactNode } from "react"
 import type { Camera } from "@/canvas/camera"
 import type { ViewportPointerEvent } from "@/canvas/Viewport"
-import type { Obj, Opening, Project, Wall } from "@/model/types"
+import type { Background, Obj, Opening, Project, Wall } from "@/model/types"
 import type { useProject } from "@/store/projectStore"
 
-export type Tool = "select" | "wall" | "door" | "window" | "walkway" | "block" | "circle" | "label" | "measure"
+export type Tool = "select" | "wall" | "door" | "window" | "walkway" | "block" | "circle" | "label" | "measure" | "calibrate" | "moveBg"
 
 export interface ToolCtx {
   project: Project
@@ -22,6 +22,8 @@ export interface ToolHandler {
   overrides?(): Record<string, Partial<Obj>>
   /** Live, uncommitted wall/opening changes (full replacement lists) to render during a gesture. */
   scene?(): { walls?: Wall[]; openings?: Opening[] } | undefined
+  /** Live, uncommitted background while it is being dragged. */
+  background?(): Background | undefined
   /** Abort transient state (tool change, Esc, "Done"). */
   reset?(): void
   /** True while a multi-step gesture is in progress. */
