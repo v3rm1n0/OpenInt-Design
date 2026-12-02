@@ -1,0 +1,124 @@
+import { CopyIcon, DownloadIcon, PencilIcon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import { useCallback, useEffect, useState } from "react"
+import { Button } from "@/components/ui/button"
+import {
+  listProjects,
+  loadProject,
+  persistenceAvailable,
+  saveProject,
+  type ProjectSummary,
+} from "@/store/library"
+import { ImportDialog } from "./ImportDialog"
+import { NewProjectDialog } from "./NewProjectDialog"
+import { DeleteDialog, ExportDialog, RenameDialog } from "./ProjectDialogs"
+
+type Dialog =
+  | { kind: "new" }
+  | { kind: "import" }
+  | { kind: "rename" | "delete" | "export"; project: ProjectSummary }
+  | null
+
+export function Home() {
+  const [projects, setProjects] = useState<ProjectSummary[]>([])
+  const [storageProblem, setStorageProblem] = useState(!persistenceAvailable())
+  const [dialog, setDialog] = useState<Dialog>(null)
+
+  const refresh = useCallback(async () => {
+    try {
+      setProjects(await listProjects())
+    } catch {
+      setStorageProblem(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  async function duplicate(p: ProjectSummary) {
+    try {
+      const full = await loadProject(p.id)
+      if (full) await saveProject({ ...full, id: crypto.randomUUID(), name: `${full.name} copy` })
+      await refresh()
+    } catch {
+      setStorageProblem(true)
+    }
+  }
+
+  const close = () => setDialog(null)
+
+  return (
+    <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
+      <header className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">Projects</h1>
+        <div className="flex gap-2">
+          <Button variant="outline" className="h-11" onClick={() => setDialog({ kind: "import" })}>
+            <UploadIcon /> Import
+          </Button>
+          <Button className="h-11" onClick={() => setDialog({ kind: "new" })}>
+            <PlusIcon /> New project
+          </Button>
+        </div>
+      </header>
+
+      {storageProblem && (
+        <p role="status" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+          Projects can't be saved in this browser mode — export to keep them.
+        </p>
+      )}
+
+      {projects.length === 0 ? (
+        <p className="text-muted-foreground">No projects yet. Create one or import a file.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {projects.map((p) => (
+            <li key={p.id} className="flex items-center gap-1 rounded-xl border p-2">
+              <a
+                href={`#/p/${p.id}/edit`}
+                className="flex min-h-11 flex-1 flex-col justify-center px-2"
+              >
+                <span className="font-medium">{p.name}</span>
+                <span className="text-xs text-muted-foreground">
+                  {new Date(p.updatedAt).toLocaleString()}
+                </span>
+              </a>
+              <Button variant="ghost" className="size-11" aria-label={`Rename ${p.name}`}
+                onClick={() => setDialog({ kind: "rename", project: p })}>
+                <PencilIcon />
+              </Button>
+              <Button variant="ghost" className="size-11" aria-label={`Duplicate ${p.name}`}
+                onClick={() => void duplicate(p)}>
+                <CopyIcon />
+              </Button>
+              <Button variant="ghost" className="size-11" aria-label={`Export ${p.name}`}
+                onClick={() => setDialog({ kind: "export", project: p })}>
+                <DownloadIcon />
+              </Button>
+              <Button variant="ghost" className="size-11" aria-label={`Delete ${p.name}`}
+                onClick={() => setDialog({ kind: "delete", project: p })}>
+                <Trash2Icon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <NewProjectDialog
+        open={dialog?.kind === "new"}
+        onOpenChange={(o) => !o && close()}
+      />
+      <ImportDialog
+        open={dialog?.kind === "import"}
+        onOpenChange={(o) => !o && close()}
+      />
+      {dialog?.kind === "rename" && (
+        <RenameDialog project={dialog.project} onClose={close} onChanged={refresh} />
+      )}
+      {dialog?.kind === "delete" && (
+        <DeleteDialog project={dialog.project} onClose={close} onChanged={refresh} />
+      )}
+      {dialog?.kind === "export" && <ExportDialog project={dialog.project} onClose={close} />}
+    </main>
+  )
+}
+
