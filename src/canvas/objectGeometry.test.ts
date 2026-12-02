@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import type { Obj } from "@/model/types"
-import { hitObject, hitTopmost, hitHandle, resizeObject, rotateObject, toLocal } from "./objectGeometry"
+import type { Obj, Wall } from "@/model/types"
+import { hitObject, hitTopmost, hitHandle, resizeCursor, resizeObject, resizeObjectSnapped, rotateObject, snapObjectToWallFaces, snapPointToWallFaces, toLocal, worldHandles } from "./objectGeometry"
 
 const corner = (o: Obj, lx: number, ly: number) => {
   const a = (o.rotation * Math.PI) / 180
@@ -81,5 +81,70 @@ describe("objectGeometry", () => {
     const r = resizeObject(block({ rotation: 90 }), { x: -30, y: 70 })
     expect(r.x).toBeCloseTo(0)
     expect(r.y).toBeCloseTo(10)
+  })
+})
+
+describe("wall face snapping", () => {
+  const wall = (ax: number, ay: number, bx: number, by: number, thickness = 20): Wall => ({ id: `${ax}${ay}${bx}${by}`, a: { x: ax, y: ay }, b: { x: bx, y: by }, thickness, color: "#999" })
+  const box = (x: number, y: number, rotation = 0) => ({ kind: "block" as const, x, y, w: 100, h: 60, rotation })
+  const horizontal = wall(0, 0, 400, 0)
+
+  it("sits flush on the wall face, not the centreline", () => {
+    // wall face at y = 10; box half-height 30 -> centre at y = 40
+    const c = snapObjectToWallFaces(box(150, 38), [horizontal], 12)
+    expect(c.x).toBeCloseTo(150)
+    expect(c.y).toBeCloseTo(40)
+  })
+
+  it("works from the other side of the wall", () => {
+    const c = snapObjectToWallFaces(box(150, -42), [horizontal], 12)
+    expect(c.y).toBeCloseTo(-40)
+  })
+
+  it("leaves objects that are far from the wall alone", () => {
+    expect(snapObjectToWallFaces(box(150, 120), [horizontal], 12)).toEqual({ x: 150, y: 120 })
+  })
+
+  it("uses the rotated extent", () => {
+    // rotated 90deg the box is 60 wide / 100 tall in world -> half-height 50
+    const c = snapObjectToWallFaces(box(150, 58, 90), [horizontal], 12)
+    expect(c.y).toBeCloseTo(60)
+  })
+
+  it("settles into a corner against two walls", () => {
+    const walls = [wall(0, 0, 400, 0), wall(0, 0, 0, 400)]
+    const c = snapObjectToWallFaces(box(62, 38), walls, 12)
+    expect(c.x).toBeCloseTo(60) // 10 face + 50 half-width
+    expect(c.y).toBeCloseTo(40)
+  })
+
+  it("works on diagonal walls", () => {
+    const diag = wall(0, 0, 400, 400)
+    const c = snapObjectToWallFaces({ kind: "circle", x: 200 + 30, y: 200 - 30, w: 60, h: 60, rotation: 0 }, [diag], 12)
+    // distance from centreline = radius 30 + half thickness 10 = 40
+    const d = Math.abs(c.x - c.y) / Math.SQRT2
+    expect(d).toBeCloseTo(40)
+  })
+
+  it("snaps a point onto the nearest face", () => {
+    expect(snapPointToWallFaces({ x: 100, y: 14 }, [horizontal], 12)).toEqual({ x: 100, y: 10 })
+    expect(snapPointToWallFaces({ x: 100, y: 60 }, [horizontal], 12)).toBeNull()
+  })
+
+  it("resizing pulls the dragged corner flush to the wall face", () => {
+    const o: Obj = { id: "o", kind: "block", x: 50, y: 60, w: 100, h: 60, rotation: 0, color: "#fff" }
+    // top-left stays at (0,30); dragging the corner to y=88 would grid-snap to 90 -> pulled flush onto... a wall at y=100 (face y=90)
+    const w = wall(-100, 100, 300, 100, 20)
+    const r = resizeObjectSnapped(o, { x: 100, y: 88 }, [w], 12)
+    near(worldHandles({ ...o, ...r }, 1).resize, { x: 100, y: 90 })
+  })
+})
+
+describe("resizeCursor", () => {
+  it("rotates the resize cursor with the object", () => {
+    expect(resizeCursor(0)).toBe("nwse-resize")
+    expect(resizeCursor(45)).toBe("ns-resize")
+    expect(resizeCursor(90)).toBe("nesw-resize")
+    expect(resizeCursor(135)).toBe("ew-resize")
   })
 })

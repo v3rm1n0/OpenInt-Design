@@ -1,4 +1,4 @@
-import type { Obj, Vec2 } from "@/model/types"
+import type { Obj, Vec2, Wall } from "@/model/types"
 
 export const GRID = 10
 export const MIN_SIZE = 10
@@ -75,4 +75,96 @@ export function resizeObject(o: Obj, p: Vec2, grid = GRID): Pick<Obj, "x" | "y" 
 export function rotateObject(o: Obj, p: Vec2, step = ROTATE_STEP): number {
   const deg = Math.atan2(p.y - o.y, p.x - o.x) / RAD + 90
   return ((Math.round(deg / step) * step) % 360 + 360) % 360
+}
+
+const WALL_FALLBACK_THICKNESS = 15
+type Box = Pick<Obj, "x" | "y" | "w" | "h" | "rotation" | "kind">
+
+/** Half-extent of the object's outline projected on a unit direction. */
+function extentAlong(o: Box, dir: Vec2): number {
+  const a = o.rotation * RAD
+  const px = dir.x * Math.cos(a) + dir.y * Math.sin(a)
+  const py = -dir.x * Math.sin(a) + dir.y * Math.cos(a)
+  if (o.kind === "circle") return Math.hypot((o.w / 2) * px, (o.h / 2) * py)
+  return (o.w / 2) * Math.abs(px) + (o.h / 2) * Math.abs(py)
+}
+
+function wallFrame(w: Wall) {
+  const len = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y)
+  if (len < 1e-6) return null
+  const u = { x: (w.b.x - w.a.x) / len, y: (w.b.y - w.a.y) / len }
+  return { len, u, n: { x: -u.y, y: u.x }, half: (w.thickness || WALL_FALLBACK_THICKNESS) / 2 }
+}
+
+/**
+ * Slides the object so its outline sits flush against a nearby wall face (not the centreline)
+ * when it is within `threshold` cm of touching or overlapping it. Up to two non-parallel walls
+ * apply, so furniture also settles into corners.
+ */
+export function snapObjectToWallFaces(o: Box, walls: Wall[], threshold: number): Vec2 {
+  let c: Vec2 = { x: o.x, y: o.y }
+  const applied = new Set<string>()
+  const dirs: Vec2[] = []
+  for (let pass = 0; pass < 2; pass++) {
+    let best: { id: string; shift: Vec2; gap: number; u: Vec2 } | null = null
+    for (const w of walls) {
+      if (applied.has(w.id)) continue
+      const f = wallFrame(w)
+      if (!f || dirs.some((v) => Math.abs(v.x * f.u.x + v.y * f.u.y) > 0.999)) continue
+      const rel = { x: c.x - w.a.x, y: c.y - w.a.y }
+      const along = rel.x * f.u.x + rel.y * f.u.y
+      const d = rel.x * f.n.x + rel.y * f.n.y
+      const box = { ...o, x: c.x, y: c.y }
+      const eu = extentAlong(box, f.u)
+      if (along < -eu || along > f.len + eu) continue
+      const s = d >= 0 ? 1 : -1
+      const gap = Math.abs(d) - (f.half + extentAlong(box, f.n))
+      if (Math.abs(gap) > threshold) continue
+      if (!best || Math.abs(gap) < Math.abs(best.gap)) best = { id: w.id, shift: { x: -s * gap * f.n.x, y: -s * gap * f.n.y }, gap, u: f.u }
+    }
+    if (!best) break
+    c = { x: c.x + best.shift.x, y: c.y + best.shift.y }
+    applied.add(best.id)
+    dirs.push(best.u)
+  }
+  return c
+}
+
+/** Moves a point onto the nearest wall face (centreline +/- half thickness) when within `threshold`. */
+export function snapPointToWallFaces(p: Vec2, walls: Wall[], threshold: number): Vec2 | null {
+  let best: { shift: Vec2; gap: number } | null = null
+  for (const w of walls) {
+    const f = wallFrame(w)
+    if (!f) continue
+    const rel = { x: p.x - w.a.x, y: p.y - w.a.y }
+    const along = rel.x * f.u.x + rel.y * f.u.y
+    if (along < -threshold || along > f.len + threshold) continue
+    const d = rel.x * f.n.x + rel.y * f.n.y
+    const s = d >= 0 ? 1 : -1
+    const gap = Math.abs(d) - f.half
+    if (Math.abs(gap) > threshold) continue
+    if (!best || Math.abs(gap) < Math.abs(best.gap)) best = { shift: { x: -s * gap * f.n.x, y: -s * gap * f.n.y }, gap }
+  }
+  return best ? { x: p.x + best.shift.x, y: p.y + best.shift.y } : null
+}
+
+export function moveObjectSnapped(o: Obj, delta: Vec2, walls: Wall[], threshold: number, grid = GRID): Pick<Obj, "x" | "y"> {
+  const m = moveObject(o, delta, grid)
+  return snapObjectToWallFaces({ ...o, ...m }, walls, threshold)
+}
+
+/** Grid-snaps the dragged corner, then pulls it flush onto a wall face if one is close. */
+export function resizeObjectSnapped(o: Obj, p: Vec2, walls: Wall[], threshold: number, grid = GRID): Pick<Obj, "x" | "y" | "w" | "h"> {
+  const r = resizeObject(o, p, grid)
+  const corner = worldHandles({ ...o, ...r }, 1).resize
+  const flush = snapPointToWallFaces(corner, walls, threshold)
+  return flush ? resizeObject(o, flush, 0) : r
+}
+
+export function resizeCursor(rotation: number): string {
+  const a = (((rotation + 45) % 180) + 180) % 180
+  if (a < 22.5 || a >= 157.5) return "ew-resize"
+  if (a < 67.5) return "nwse-resize"
+  if (a < 112.5) return "ns-resize"
+  return "nesw-resize"
 }
