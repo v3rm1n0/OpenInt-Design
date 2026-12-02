@@ -28,7 +28,7 @@ export function Toolbar({
   return (
     <nav
       aria-label="Tools"
-      className="flex shrink-0 items-center gap-1 overflow-x-auto border-t bg-background px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:w-16 md:flex-col md:overflow-x-visible md:overflow-y-auto md:border-t-0 md:border-r md:px-1 md:pt-2 md:pb-2"
+      className="flex shrink-0 items-center md:order-first gap-1 overflow-x-auto border-t bg-background px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:w-16 md:flex-col md:overflow-x-visible md:overflow-y-auto md:border-t-0 md:border-r md:px-1 md:pt-2 md:pb-2"
     >
       {TOOL_BUTTONS.map(({ tool: t, label, icon: Icon }) => (
         <button

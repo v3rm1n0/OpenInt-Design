@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it } from "vitest"
 import { getDb } from "@/store/db"
@@ -28,5 +28,26 @@ describe("Editor", () => {
   it("shows not-found with a link home", async () => {
     render(<Editor id="nope" />)
     expect(await screen.findByText("Project not found.")).toBeInTheDocument()
+  })
+
+  it("undo mid-chain drops the chain", async () => {
+    const p = createProject("Flat", "scratch")
+    await saveProject(p)
+    const { container } = render(<Editor id={p.id} />)
+    await screen.findByRole("button", { name: "Wall" })
+    await userEvent.click(screen.getByRole("button", { name: "Wall" }))
+    const svg = container.querySelector("svg.select-none")!
+    const tap = (x: number, y: number) => {
+      const o = { pointerId: 1, clientX: x, clientY: y, pointerType: "touch", button: 0 }
+      fireEvent.pointerDown(svg, o)
+      fireEvent.pointerUp(svg, o)
+    }
+    tap(400, 300)
+    tap(460, 300)
+    tap(460, 360)
+    expect(screen.getAllByTestId("wall")).toHaveLength(2)
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }))
+    tap(100, 100)
+    expect(screen.getAllByTestId("wall")).toHaveLength(1)
   })
 })

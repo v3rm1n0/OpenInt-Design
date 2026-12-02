@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react"
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react"
 import { ArrowLeft, Check, Play, Ruler } from "lucide-react"
 import { DimensionLabel } from "@/canvas/DimensionLabel"
 import { WallView } from "@/canvas/WallView"
@@ -6,7 +6,7 @@ import { Viewport, type ViewportPointerEvent } from "@/canvas/Viewport"
 import type { Camera } from "@/canvas/camera"
 import { NotFound } from "@/pages/ProjectPlaceholder"
 import { cn } from "@/lib/utils"
-import type { Unit } from "@/model/types"
+import type { Unit, Wall } from "@/model/types"
 import { loadProject } from "@/store/library"
 import { useProject } from "@/store/projectStore"
 import { Toolbar } from "./Toolbar"
@@ -17,6 +17,27 @@ const UNITS: Unit[] = ["cm", "m", "ft-in"]
 const VISIBLE_CM = 1000
 
 type Load = "loading" | "missing" | "ready"
+
+const FALLBACK_THICKNESS = 15
+
+const Layers = memo(function Layers({ walls, unit, zoom, showDims }: { walls: Wall[]; unit: Unit; zoom: number; showDims: boolean }) {
+  return (
+    <>
+      <WallView walls={walls} />
+      {showDims &&
+        walls.map((w) => (
+          <DimensionLabel
+            key={w.id}
+            a={w.a}
+            b={w.b}
+            unit={unit}
+            zoom={zoom}
+            offsetCm={(w.thickness || FALLBACK_THICKNESS) / 2}
+          />
+        ))}
+    </>
+  )
+})
 
 function initialCamera(w: number, h: number): Camera {
   const zoom = Math.min(w, h) / VISIBLE_CM
@@ -78,16 +99,42 @@ function EditorBody({ id }: { id: string }) {
     [handlers],
   )
 
+  const resetAll = useCallback(() => {
+    Object.values(handlers).forEach((h) => h?.reset?.())
+    bump()
+  }, [handlers])
+  const undo = useCallback(() => {
+    resetAll()
+    useProject.getState().undo()
+  }, [resetAll])
+  const redo = useCallback(() => {
+    resetAll()
+    useProject.getState().redo()
+  }, [resetAll])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         handler.reset?.()
         bump()
+        return
+      }
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      if (!(e.ctrlKey || e.metaKey)) return
+      const k = e.key.toLowerCase()
+      if (k === "z") {
+        e.preventDefault()
+        if (e.shiftKey) redo()
+        else undo()
+      } else if (k === "y") {
+        e.preventDefault()
+        redo()
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [handler])
+  }, [handler, undo, redo])
 
   const makeCtx = (): ToolCtx => ({
     project: useProject.getState().project!,
@@ -98,23 +145,24 @@ function EditorBody({ id }: { id: string }) {
   })
 
   const onPointer = (e: ViewportPointerEvent) => {
+    const was = handler.isActive?.() ?? false
     const res = handler.onPointer(e, makeCtx())
-    bump()
+    if (was || handler.isActive?.()) bump()
     return res
   }
 
   if (!project || project.id !== id) return null
 
-  const { setUnit, undo, redo } = useProject.getState()
+  const { setUnit } = useProject.getState()
 
   return (
     <div className="fixed inset-0 flex flex-col bg-background text-foreground">
-      <header className="flex min-h-12 shrink-0 items-center gap-1 border-b px-2">
+      <header className="flex shrink-0 items-center gap-0.5 border-b px-1 pt-[env(safe-area-inset-top)]">
         <a href="#/" aria-label="Back to projects" className="flex size-11 items-center justify-center rounded-lg hover:bg-muted">
           <ArrowLeft className="size-5" />
         </a>
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{project.name}</h1>
-        <div role="group" aria-label="Units" className="flex rounded-lg border p-0.5">
+        <div role="group" aria-label="Units" className="flex rounded-lg border">
           {UNITS.map((u) => (
             <button
               key={u}
@@ -122,7 +170,7 @@ function EditorBody({ id }: { id: string }) {
               aria-pressed={project.unit === u}
               onClick={() => setUnit(u)}
               className={cn(
-                "min-h-9 min-w-9 rounded-md px-1.5 text-xs font-medium",
+                "min-h-11 min-w-11 rounded-md px-1 text-xs font-medium",
                 project.unit === u && "bg-primary text-primary-foreground",
               )}
             >
@@ -141,29 +189,18 @@ function EditorBody({ id }: { id: string }) {
         </button>
         <a
           href={`#/p/${encodeURIComponent(id)}/present`}
-          className="flex min-h-11 items-center gap-1 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground"
+          aria-label="Present"
+          className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground"
         >
           <Play className="size-4" />
-          Present
+          <span className="hidden sm:inline">Present</span>
         </a>
       </header>
-      <div className="relative flex min-h-0 flex-1 flex-col-reverse md:flex-row">
-        <Toolbar tool={tool} onTool={changeTool} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} />
+      <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         <div ref={area} className="relative min-h-0 min-w-0 flex-1">
           {camera && (
           <Viewport camera={camera} onCamera={setCamera} onPointer={onPointer}>
-            <WallView walls={project.walls} />
-            {showDims &&
-              project.walls.map((w) => (
-                <DimensionLabel
-                  key={w.id}
-                  a={w.a}
-                  b={w.b}
-                  unit={project.unit}
-                  zoom={camera.zoom}
-                  offsetCm={w.thickness / 2}
-                />
-              ))}
+            <Layers walls={project.walls} unit={project.unit} zoom={camera.zoom} showDims={showDims} />
             {handler.preview?.(makeCtx())}
           </Viewport>
           )}
@@ -181,6 +218,7 @@ function EditorBody({ id }: { id: string }) {
             </button>
           )}
         </div>
+        <Toolbar tool={tool} onTool={changeTool} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} />
       </div>
     </div>
   )
