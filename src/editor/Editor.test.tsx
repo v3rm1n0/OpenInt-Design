@@ -167,4 +167,37 @@ describe("Editor", () => {
     expect(useProject.getState().project!.walls[0].b).toEqual({ x: 150, y: 100 })
     expect(useProject.getState().project!.background!.pxPerCm).toBeCloseTo(0.5)
   })
+
+  it("Delete removes the selection from the canvas or page but not from buttons or dialogs", async () => {
+    const { useProject } = await import("@/store/projectStore")
+    const p = createProject("Keys", "scratch")
+    p.walls.push({ id: "w1", a: { x: 0, y: 0 }, b: { x: 300, y: 0 }, thickness: 10, color: "#999" })
+    await saveProject(p)
+    const { container } = render(<Editor id={p.id} />)
+    await screen.findByRole("button", { name: "Wall" })
+    const select = () => useProject.getState().select(["w1"])
+    select()
+    const wallButton = screen.getByRole("button", { name: "Wall" })
+    wallButton.focus()
+    fireEvent.keyDown(wallButton, { key: "Delete" })
+    expect(useProject.getState().project!.walls).toHaveLength(1)
+
+    const dialog = document.createElement("div")
+    dialog.setAttribute("role", "dialog")
+    const field = document.createElement("div")
+    field.tabIndex = 0
+    dialog.append(field)
+    document.body.append(dialog)
+    fireEvent.keyDown(field, { key: "Backspace" })
+    expect(useProject.getState().project!.walls).toHaveLength(1)
+    dialog.remove()
+
+    fireEvent.keyDown(container.querySelector("svg.select-none")!, { key: "Delete" })
+    expect(useProject.getState().project!.walls).toHaveLength(0)
+
+    useProject.getState().undo()
+    select()
+    fireEvent.keyDown(document.body, { key: "Backspace" })
+    expect(useProject.getState().project!.walls).toHaveLength(0)
+  })
 })

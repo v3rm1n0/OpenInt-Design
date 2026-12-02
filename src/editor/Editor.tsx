@@ -213,6 +213,9 @@ function EditorBody({ id }: { id: string }) {
       const t = e.target as HTMLElement | null
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
       if (e.key === "Delete" || e.key === "Backspace") {
+        // Only when focus is on the page or the canvas: a focused button, link or dialog keeps its own keys.
+        const onCanvas = !t || t === document.body || t === document.documentElement || (!!area.current?.contains(t) && !t.closest("button, a, [role=dialog], [role=slider]"))
+        if (!onCanvas || t?.closest("[role=dialog]")) return
         e.preventDefault()
         deleteSelection()
         return
