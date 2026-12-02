@@ -38,3 +38,16 @@ export function recenterOnResize(c: Camera, from: Size, to: Size): Camera {
   if (from.w <= 0 || from.h <= 0 || to.w <= 0 || to.h <= 0) return c
   return { ...c, x: c.x + (from.w - to.w) / 2 / c.zoom, y: c.y + (from.h - to.h) / 2 / c.zoom }
 }
+
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** Camera that centres `box` in a viewport of `size`, leaving `padding` (fraction) free. */
+export function fitBounds(box: Box, size: Size, padding = 0.08): Camera {
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (Math.min(size.w / box.w, size.h / box.h)) * (1 - padding)))
+  return { zoom, x: box.x + box.w / 2 - size.w / 2 / zoom, y: box.y + box.h / 2 - size.h / 2 / zoom }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { recenterOnResize, screenToWorld, worldToScreen, zoomAt, type Camera } from "./camera"
+import { fitBounds, recenterOnResize, screenToWorld, worldToScreen, zoomAt, type Camera } from "./camera"
 
 const cam: Camera = { x: 120, y: -40, zoom: 0.8 }
 
@@ -52,5 +52,15 @@ describe("recenterOnResize", () => {
   })
   it("ignores empty sizes", () => {
     expect(recenterOnResize(cam, { w: 0, h: 0 }, { w: 500, h: 400 })).toBe(cam)
+  })
+})
+
+describe("fitBounds", () => {
+  it("centres the box and fits it with padding", () => {
+    const c = fitBounds({ x: 0, y: 0, w: 1000, h: 500 }, { w: 800, h: 600 }, 0.1)
+    expect(c.zoom).toBeCloseTo(0.72)
+    const centre = screenToWorld(c, { x: 400, y: 300 })
+    expect(centre.x).toBeCloseTo(500)
+    expect(centre.y).toBeCloseTo(250)
   })
 })
