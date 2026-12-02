@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react"
 import { toast } from "sonner"
-import { ArrowLeft, Check, Magnet, Play, Ruler, X } from "lucide-react"
+import { ArrowLeft, Check, Magnet, Play, Ruler, Settings2, X } from "lucide-react"
 import { SelectionHandles } from "@/canvas/SelectionHandles"
 import { WallHandles } from "@/canvas/WallHandles"
 import { backgroundBounds, useImageSize } from "@/canvas/BackgroundView"
@@ -11,7 +11,23 @@ import { NotFound } from "@/pages/ProjectPlaceholder"
 import { cn } from "@/lib/utils"
 import type { Unit } from "@/model/types"
 import { applyCalibration, calibrationFactor } from "@/model/calibration"
+import { Hint } from "@/components/Hint"
 import { StorageWarning } from "@/components/StorageWarning"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button, buttonVariants } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Toggle } from "@/components/ui/toggle"
+import { ThemeToggle } from "@/theme/ThemeToggle"
 import { loadProject, persistenceAvailable } from "@/store/library"
 import { flushAutosave, useProject } from "@/store/projectStore"
 import { useEditorUi } from "./editorUi"
@@ -41,6 +57,7 @@ const TOOL_CURSOR: Partial<Record<Tool, string>> = {
 }
 
 const UNITS: Unit[] = ["cm", "m", "ft-in"]
+const UNIT_LABEL: Record<Unit, string> = { cm: "Centimetres (cm)", m: "Metres (m)", "ft-in": "Feet and inches (ft-in)" }
 const VISIBLE_CM = 1000
 
 type Load = "loading" | "missing" | "ready"
@@ -283,52 +300,45 @@ function EditorBody({ id }: { id: string }) {
 
   return (
     <div className="fixed inset-0 flex flex-col bg-background text-foreground">
-      <header className="flex shrink-0 items-center gap-0.5 border-b px-1 pt-[env(safe-area-inset-top)]">
-        <a href="#/" aria-label="Back to projects" className="flex size-11 items-center justify-center rounded-lg hover:bg-muted">
-          <ArrowLeft className="size-5" />
-        </a>
+      <header className="flex shrink-0 items-center gap-1 border-b px-1 pt-[env(safe-area-inset-top)] pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))]">
+        <Hint label="Back to projects">
+          <a href="#/" aria-label="Back to projects" className={buttonVariants({ variant: "ghost", size: "icon-touch" })}>
+            <ArrowLeft />
+          </a>
+        </Hint>
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{project.name}</h1>
-        <div role="group" aria-label="Units" className="flex rounded-lg border">
-          {UNITS.map((u) => (
-            <button
-              key={u}
-              type="button"
-              aria-pressed={project.unit === u}
-              onClick={() => setUnit(u)}
-              className={cn(
-                "min-h-11 min-w-11 rounded-md px-1 text-xs font-medium",
-                project.unit === u && "bg-primary text-primary-foreground",
-              )}
-            >
-              {u}
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          aria-label="Toggle dimensions"
-          aria-pressed={showDims}
-          onClick={() => setShowDims((v) => !v)}
-          className={cn("flex size-11 items-center justify-center rounded-lg hover:bg-muted", showDims && "bg-muted")}
-        >
-          <Ruler className="size-5" />
-        </button>
-        <button
-          type="button"
-          aria-label="Toggle snapping"
-          aria-pressed={snap}
-          onClick={() => useEditorUi.getState().setSnap(!snap)}
-          className={cn("flex size-11 items-center justify-center rounded-lg hover:bg-muted", snap && "bg-muted")}
-        >
-          <Magnet className="size-5" />
-        </button>
-        <a
-          href={`#/p/${encodeURIComponent(id)}/present`}
-          aria-label="Present"
-          className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground"
-        >
-          <Play className="size-4" />
-          <span className="hidden sm:inline">Present</span>
+        <Hint label="Dimensions">
+          <Toggle size="icon-touch" aria-label="Toggle dimensions" pressed={showDims} onPressedChange={setShowDims}>
+            <Ruler />
+          </Toggle>
+        </Hint>
+        <DropdownMenu>
+          <Hint label="Units and snapping">
+            <DropdownMenuTrigger render={<Button variant="ghost" size="icon-touch" aria-label="Units and snapping" />}>
+              <Settings2 />
+            </DropdownMenuTrigger>
+          </Hint>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Units</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={project.unit} onValueChange={(u) => setUnit(u as Unit)}>
+                {UNITS.map((u) => (
+                  <DropdownMenuRadioItem key={u} value={u} className="min-h-11 md:min-h-8">
+                    {UNIT_LABEL[u]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem checked={snap} onCheckedChange={(v) => useEditorUi.getState().setSnap(v)} className="min-h-11 md:min-h-8">
+              <Magnet /> Snapping
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <ThemeToggle />
+        <a href={`#/p/${encodeURIComponent(id)}/present`} aria-label="Present" className={cn(buttonVariants({ size: "touch" }), "min-w-11 px-3 max-sm:px-0")}>
+          <Play />
+          <span className="max-sm:sr-only">Present</span>
         </a>
       </header>
       {(!persistenceOk || !persistenceAvailable()) && <StorageWarning className="m-2 shrink-0" />}
@@ -354,34 +364,35 @@ function EditorBody({ id }: { id: string }) {
           </SceneView>
           )}
           {hint && tool === "calibrate" && (
-            <div role="status" className="absolute inset-x-3 top-3 flex items-center gap-1 rounded-lg border bg-background/95 pl-3 text-sm shadow">
-              <p className="min-w-0 flex-1 py-2">{hint}</p>
-              <button
-                type="button"
+            <Alert role="status" className="absolute inset-x-3 top-3 flex w-auto items-center gap-1 bg-background/95 py-0 pr-0 pl-3 shadow-sm backdrop-blur">
+              <AlertDescription className="min-w-0 flex-1 py-2 text-foreground">{hint}</AlertDescription>
+              <Button
+                variant="ghost"
+                size="icon-touch"
                 aria-label="Skip scale setup"
+                className="shrink-0"
                 onClick={() => {
                   setHint(null)
                   skipCalibration(id)
                   changeTool("select")
                 }}
-                className="flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-muted"
               >
-                <X className="size-5" />
-              </button>
-            </div>
+                <X />
+              </Button>
+            </Alert>
           )}
           {(handler.showsDone ?? handler.isActive)?.() && (
-            <button
-              type="button"
+            <Button
+              size="touch"
               onClick={() => {
                 handler.reset?.()
                 bump()
               }}
-              className={cn("absolute right-3 flex min-h-11 items-center gap-1 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow", hint && tool === "calibrate" ? "top-18" : "top-3")}
+              className={cn("absolute right-3 px-4 shadow-sm", hint && tool === "calibrate" ? "top-18" : "top-3")}
             >
-              <Check className="size-4" />
+              <Check />
               Done
-            </button>
+            </Button>
           )}
         </div>
         <Inspector
