@@ -1,3 +1,4 @@
+import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { Toaster } from "@/components/ui/sonner"
 import { Editor } from "@/editor/Editor"
 import { NotFound } from "@/pages/ProjectPlaceholder"
@@ -21,9 +22,9 @@ function Routes() {
 
 export default function App() {
   return (
-    <>
+    <ErrorBoundary>
       <Routes />
       <Toaster />
-    </>
+    </ErrorBoundary>
   )
 }
