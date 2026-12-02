@@ -3,6 +3,7 @@ import { ResponsiveDialog } from "@/components/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { ImportError, decodeFile, decodeString } from "@/model/codec"
 import type { Project } from "@/model/types"
 import { navigate } from "@/router"
@@ -70,13 +71,13 @@ function ImportForm({ onOpenChange }: Pick<Props, "onOpenChange">) {
         className="flex flex-col gap-3"
       >
         <Label htmlFor="import-string">Project string</Label>
-        <textarea
+        <Textarea
           id="import-string"
-          className="min-h-24 w-full rounded-lg border border-input bg-transparent p-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+          className="max-h-48 min-h-24"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
-        <Button type="submit" className="h-11" disabled={busy || text.trim() === ""}>
+        <Button type="submit" size="touch" disabled={busy || text.trim() === ""}>
           Import string
         </Button>
         <Label htmlFor="import-file">Or choose a file</Label>
