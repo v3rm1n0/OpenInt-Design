@@ -45,4 +45,16 @@ describe("SceneView", () => {
     const { getByTestId } = render(<SceneView project={project()} camera={camera} onCamera={() => {}} overrides={{ o: { x: 500, y: 600 } }} />)
     expect(getByTestId("object-block").querySelector("g")!.getAttribute("transform")).toContain("translate(500 600)")
   })
+
+  it("draws wall labels opposite the length label, only when labels are shown", () => {
+    const p = project()
+    p.walls[0].label = "North wall"
+    const { getByTestId, getByText, queryByTestId, rerender } = render(<SceneView project={p} camera={camera} onCamera={() => {}} />)
+    const label = getByTestId("wall-label")
+    expect(label.textContent).toBe("North wall")
+    expect(Number(label.getAttribute("y"))).toBeGreaterThan(0)
+    expect(Number(getByText("300 cm").getAttribute("y"))).toBeLessThan(0)
+    rerender(<SceneView project={p} camera={camera} onCamera={() => {}} showLabels={false} />)
+    expect(queryByTestId("wall-label")).toBeNull()
+  })
 })

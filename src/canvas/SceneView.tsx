@@ -14,6 +14,7 @@ import { roomLabels } from "./roomLabels"
 const FALLBACK_THICKNESS = 15
 const NO_IDS: string[] = []
 const TAG_OFFSET_PX = 14
+const LABEL_STACK_PX = 16
 
 const Layers = memo(function Layers({
   walls,
@@ -50,6 +51,23 @@ const Layers = memo(function Layers({
         walls.map((w) => (
           <DimensionLabel key={w.id} a={w.a} b={w.b} unit={unit} zoom={zoom} offsetCm={(w.thickness || FALLBACK_THICKNESS) / 2} />
         ))}
+      {showLabels &&
+        walls.map(
+          (w) =>
+            w.label && (
+              <DimensionLabel
+                key={`l-${w.id}`}
+                a={w.a}
+                b={w.b}
+                unit={unit}
+                zoom={zoom}
+                side={-1}
+                offsetCm={(w.thickness || FALLBACK_THICKNESS) / 2}
+                text={w.label}
+                testId="wall-label"
+              />
+            ),
+        )}
       {showHeights &&
         walls.map(
           (w) =>
@@ -61,7 +79,7 @@ const Layers = memo(function Layers({
                 unit={unit}
                 zoom={zoom}
                 side={-1}
-                offsetCm={(w.thickness || FALLBACK_THICKNESS) / 2}
+                offsetCm={(w.thickness || FALLBACK_THICKNESS) / 2 + (showLabels && w.label ? LABEL_STACK_PX / zoom : 0)}
                 text={`h ${formatLength(w.height, unit)}`}
                 testId="height-tag"
               />
