@@ -128,6 +128,16 @@ function PresenterBody({ project }: { project: Project }) {
     return () => ro.disconnect()
   }, [setCamera])
 
+  // A pointer lost to another window never sends its pointerup, which would leave the gesture stuck.
+  useEffect(() => {
+    const clear = () => {
+      gesture.current.pointers.clear()
+      gesture.current.isTap = false
+    }
+    window.addEventListener("blur", clear)
+    return () => window.removeEventListener("blur", clear)
+  }, [])
+
   useEffect(() => {
     const onChange = () => setFullscreen(!!document.fullscreenElement)
     document.addEventListener("fullscreenchange", onChange)
@@ -167,7 +177,7 @@ function PresenterBody({ project }: { project: Project }) {
           const g = gesture.current
           if (g.pointers.size === 0) {
             g.start = { x: e.clientX, y: e.clientY }
-            g.isTap = true
+            g.isTap = e.pointerType !== "mouse" || e.button === 0
           } else g.isTap = false
           g.pointers.add(e.pointerId)
         }}

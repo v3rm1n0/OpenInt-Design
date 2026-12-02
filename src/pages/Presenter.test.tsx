@@ -153,6 +153,26 @@ describe("Presenter", () => {
       expect(barShown()).toBe(true)
     })
 
+    it("ignores non-primary mouse buttons", async () => {
+      const { svg, ev } = await setup()
+      const mouse = (button: number) => ({ ...ev(1, 100, 100), pointerType: "mouse", button })
+      fireEvent.pointerDown(svg, mouse(2))
+      fireEvent.pointerUp(svg, mouse(2))
+      expect(barShown()).toBe(true)
+      fireEvent.pointerDown(svg, mouse(0))
+      fireEvent.pointerUp(svg, mouse(0))
+      expect(barShown()).toBe(false)
+    })
+
+    it("clears a stuck gesture when the window loses focus", async () => {
+      const { svg, ev } = await setup()
+      fireEvent.pointerDown(svg, ev(1, 100, 100))
+      fireEvent.blur(window)
+      fireEvent.pointerDown(svg, ev(2, 100, 100))
+      fireEvent.pointerUp(svg, ev(2, 100, 100))
+      expect(barShown()).toBe(false)
+    })
+
     it("a cancelled pointer does not toggle, and the next tap still works", async () => {
       const { svg, ev } = await setup()
       fireEvent.pointerDown(svg, ev(1, 100, 100))
