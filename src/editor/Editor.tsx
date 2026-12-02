@@ -1,19 +1,24 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react"
 import { ArrowLeft, Check, Play, Ruler } from "lucide-react"
 import { DimensionLabel } from "@/canvas/DimensionLabel"
+import { ObjectView } from "@/canvas/ObjectView"
 import { OpeningView } from "@/canvas/OpeningView"
+import { SelectionHandles } from "@/canvas/SelectionHandles"
 import { WallView } from "@/canvas/WallView"
 import { Viewport, type ViewportPointerEvent } from "@/canvas/Viewport"
 import type { Camera } from "@/canvas/camera"
 import { NotFound } from "@/pages/ProjectPlaceholder"
 import { cn } from "@/lib/utils"
-import type { Opening, Unit, Wall } from "@/model/types"
+import type { Obj, Opening, Unit, Wall } from "@/model/types"
 import { loadProject } from "@/store/library"
 import { useProject } from "@/store/projectStore"
 import { Toolbar } from "./Toolbar"
+import { labelTool } from "./tools/labelTool"
+import { objectTool } from "./tools/objectTool"
 import { openingTool } from "./tools/openingTool"
+import { selectTool } from "./tools/selectTool"
 import { wallTool } from "./tools/wallTool"
-import { noopTool, type Tool, type ToolCtx, type ToolHandler } from "./useTool"
+import { type Tool, type ToolCtx, type ToolHandler } from "./useTool"
 
 const UNITS: Unit[] = ["cm", "m", "ft-in"]
 const VISIBLE_CM = 1000
@@ -25,12 +30,16 @@ const FALLBACK_THICKNESS = 15
 const Layers = memo(function Layers({
   walls,
   openings,
+  objects,
+  overrides,
   unit,
   zoom,
   showDims,
 }: {
   walls: Wall[]
   openings: Opening[]
+  objects: Obj[]
+  overrides?: Record<string, Partial<Obj>>
   unit: Unit
   zoom: number
   showDims: boolean
@@ -39,6 +48,7 @@ const Layers = memo(function Layers({
     <>
       <WallView walls={walls} openings={openings} />
       <OpeningView openings={openings} walls={walls} unit={unit} zoom={zoom} showDims={showDims} />
+      <ObjectView objects={objects} zoom={zoom} overrides={overrides} />
       {showDims &&
         walls.map((w) => (
           <DimensionLabel
@@ -86,6 +96,7 @@ function EditorBody({ id }: { id: string }) {
   const project = useProject((s) => s.project)
   const canUndo = useProject((s) => s.past.length > 0)
   const canRedo = useProject((s) => s.future.length > 0)
+  const selection = useProject((s) => s.selection)
   const [tool, setTool] = useState<Tool>("select")
   const [showDims, setShowDims] = useState(true)
   const [camera, setCameraState] = useState<Camera | null>(null)
@@ -95,11 +106,14 @@ function EditorBody({ id }: { id: string }) {
 
   const handlers = useMemo<Partial<Record<Tool, ToolHandler>>>(
     () => ({
-      select: noopTool(),
+      select: selectTool(),
       wall: wallTool(),
       door: openingTool("door"),
       window: openingTool("window"),
       walkway: openingTool("walkway"),
+      block: objectTool("block"),
+      circle: objectTool("circle"),
+      label: labelTool(),
     }),
     [],
   )
@@ -136,6 +150,13 @@ function EditorBody({ id }: { id: string }) {
     useProject.getState().redo()
   }, [resetAll])
 
+  const deleteSelection = useCallback(() => {
+    const { selection: sel, remove } = useProject.getState()
+    if (sel.length === 0) return
+    resetAll()
+    remove(sel)
+  }, [resetAll])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -145,6 +166,11 @@ function EditorBody({ id }: { id: string }) {
       }
       const t = e.target as HTMLElement | null
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault()
+        deleteSelection()
+        return
+      }
       if (!(e.ctrlKey || e.metaKey)) return
       const k = e.key.toLowerCase()
       if (k === "z") {
@@ -158,7 +184,7 @@ function EditorBody({ id }: { id: string }) {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [handler, undo, redo])
+  }, [handler, undo, redo, deleteSelection])
 
   const makeCtx = (): ToolCtx => ({
     project: useProject.getState().project!,
@@ -176,6 +202,10 @@ function EditorBody({ id }: { id: string }) {
   }
 
   if (!project || project.id !== id) return null
+
+  const overrides = handler.overrides?.()
+  const selected = tool === "select" && selection.length === 1 ? project.objects.find((o) => o.id === selection[0]) : undefined
+  const selectedShown = selected && overrides?.[selected.id] ? { ...selected, ...overrides[selected.id] } : selected
 
   const { setUnit } = useProject.getState()
 
@@ -224,7 +254,8 @@ function EditorBody({ id }: { id: string }) {
         <div ref={area} className="relative min-h-0 min-w-0 flex-1">
           {camera && (
           <Viewport camera={camera} onCamera={setCamera} onPointer={onPointer}>
-            <Layers walls={project.walls} openings={project.openings} unit={project.unit} zoom={camera.zoom} showDims={showDims} />
+            <Layers walls={project.walls} openings={project.openings} objects={project.objects} overrides={overrides} unit={project.unit} zoom={camera.zoom} showDims={showDims} />
+            {selectedShown && <SelectionHandles obj={selectedShown} zoom={camera.zoom} />}
             {handler.preview?.(makeCtx())}
           </Viewport>
           )}
@@ -242,7 +273,7 @@ function EditorBody({ id }: { id: string }) {
             </button>
           )}
         </div>
-        <Toolbar tool={tool} onTool={changeTool} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} />
+        <Toolbar tool={tool} onTool={changeTool} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} canDelete={selection.length > 0} onDelete={deleteSelection} />
       </div>
     </div>
   )

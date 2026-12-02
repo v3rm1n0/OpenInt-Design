@@ -1,4 +1,4 @@
-import { AppWindow, DoorOpen, MousePointer2, MoveHorizontal, PenLine, Redo2, Undo2, type LucideIcon } from "lucide-react"
+import { AppWindow, Circle, DoorOpen, MousePointer2, MoveHorizontal, PenLine, Redo2, Square, Tag, Trash2, Undo2, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Tool } from "./useTool"
 
@@ -8,6 +8,9 @@ export const TOOL_BUTTONS: { tool: Tool; label: string; icon: LucideIcon }[] = [
   { tool: "door", label: "Door", icon: DoorOpen },
   { tool: "window", label: "Window", icon: AppWindow },
   { tool: "walkway", label: "Walkway", icon: MoveHorizontal },
+  { tool: "block", label: "Block", icon: Square },
+  { tool: "circle", label: "Circle", icon: Circle },
+  { tool: "label", label: "Label", icon: Tag },
 ]
 
 const btn =
@@ -20,6 +23,8 @@ export function Toolbar({
   canRedo,
   onUndo,
   onRedo,
+  canDelete,
+  onDelete,
 }: {
   tool: Tool
   onTool: (t: Tool) => void
@@ -27,6 +32,8 @@ export function Toolbar({
   canRedo: boolean
   onUndo: () => void
   onRedo: () => void
+  canDelete: boolean
+  onDelete: () => void
 }) {
   return (
     <nav
@@ -54,6 +61,10 @@ export function Toolbar({
       <button type="button" aria-label="Redo" disabled={!canRedo} onClick={onRedo} className={btn}>
         <Redo2 className="size-5" />
         Redo
+      </button>
+      <button type="button" aria-label="Delete" disabled={!canDelete} onClick={onDelete} className={btn}>
+        <Trash2 className="size-5" />
+        Delete
       </button>
     </nav>
   )
