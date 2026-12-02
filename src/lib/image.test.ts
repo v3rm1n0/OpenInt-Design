@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 import { MAX_SIDE, prepareImage, targetSize, type ImageDeps } from "./image"
 
 describe("targetSize", () => {
@@ -13,12 +13,15 @@ describe("targetSize", () => {
 
 const bytesUrl = (mime: string, bytes: number) => `data:${mime};base64,${"A".repeat(Math.ceil((bytes * 4) / 3))}`
 
-function deps(size: { width: number; height: number }, encode: (type: string, q?: number) => string): ImageDeps & { calls: [string, number | undefined][] } {
+function deps(size: { width: number; height: number }, encode: (type: string, q?: number) => string): ImageDeps & { calls: [string, number | undefined][]; released: { done: boolean } } {
   const calls: [string, number | undefined][] = []
+  const released = { done: false }
   return {
     calls,
-    load: async () => size,
-    encode: (_w, _h, type, q) => {
+    released,
+    load: async () => ({ ...size, handle: released }),
+    release: (h) => void (h === released && (released.done = true)),
+    encode: (_h, _w, _h2, type, q) => {
       calls.push([type, q])
       return encode(type, q)
     },
@@ -47,15 +50,36 @@ describe("prepareImage", () => {
   })
 
   it("steps quality down until under 6MB, floored at 0.5", async () => {
-    const d = deps({ width: 5000, height: 100 }, (t, q) => bytesUrl(t, q! > 0.65 ? 7e6 : 1e6))
+    const d = deps({ width: 5000, height: 100 }, (t, q) => bytesUrl(t, q! > 0.66 ? 7e6 : 1e6))
     const r = await prepareImage("data:image/jpeg;base64,AAAA", "image/jpeg", d)
     expect(d.calls.map((c) => c[1])).toEqual([0.85, 0.75, 0.65])
     expect(r.dataUrl.length).toBeLessThan(2e6)
 
     const huge = deps({ width: 5000, height: 100 }, (t) => bytesUrl(t, 7e6))
     await prepareImage("data:image/jpeg;base64,AAAA", "image/jpeg", huge)
-    expect(huge.calls.at(-1)![1]).toBeCloseTo(0.5)
-    expect(huge.calls.length).toBeLessThanOrEqual(6)
+    await expect(prepareImage("data:image/jpeg;base64,AAAA", "image/jpeg", huge)).rejects.toThrow(/too large/)
+    expect(huge.calls.length).toBeLessThanOrEqual(24)
+    expect(huge.released.done).toBe(true)
+  })
+
+  it("shrinks dimensions after the quality floor and reports the combined factor", async () => {
+    const sizes: number[] = []
+    const d: ImageDeps = {
+      load: async () => ({ width: 8192, height: 4096, handle: 1 }),
+      encode: (_h, w, _ht, t) => {
+        sizes.push(w)
+        return bytesUrl(t, w > 3000 ? 7e6 : 1e6)
+      },
+    }
+    const r = await prepareImage("data:image/jpeg;base64,AAAA", "image/jpeg", d)
+    expect(sizes.at(-1)).toBe(2304)
+    expect(r.factor).toBeCloseTo(0.28125)
+  })
+
+  it("throws a friendly error when encoding yields no image", async () => {
+    const d = deps({ width: 5000, height: 100 }, () => "data:,")
+    await expect(prepareImage("data:image/png;base64,AAAA", "image/png", d)).rejects.toThrow(/convert/)
+    expect(d.released.done).toBe(true)
   })
 
   it("falls back to JPEG when a PNG stays over 6MB", async () => {
@@ -67,6 +91,5 @@ describe("prepareImage", () => {
 
   it("exports the limit", () => {
     expect(MAX_SIDE).toBe(4096)
-    vi.fn()
   })
 })
