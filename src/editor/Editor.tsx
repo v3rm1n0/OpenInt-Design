@@ -1,15 +1,17 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react"
 import { ArrowLeft, Check, Play, Ruler } from "lucide-react"
 import { DimensionLabel } from "@/canvas/DimensionLabel"
+import { OpeningView } from "@/canvas/OpeningView"
 import { WallView } from "@/canvas/WallView"
 import { Viewport, type ViewportPointerEvent } from "@/canvas/Viewport"
 import type { Camera } from "@/canvas/camera"
 import { NotFound } from "@/pages/ProjectPlaceholder"
 import { cn } from "@/lib/utils"
-import type { Unit, Wall } from "@/model/types"
+import type { Opening, Unit, Wall } from "@/model/types"
 import { loadProject } from "@/store/library"
 import { useProject } from "@/store/projectStore"
 import { Toolbar } from "./Toolbar"
+import { openingTool } from "./tools/openingTool"
 import { wallTool } from "./tools/wallTool"
 import { noopTool, type Tool, type ToolCtx, type ToolHandler } from "./useTool"
 
@@ -20,10 +22,23 @@ type Load = "loading" | "missing" | "ready"
 
 const FALLBACK_THICKNESS = 15
 
-const Layers = memo(function Layers({ walls, unit, zoom, showDims }: { walls: Wall[]; unit: Unit; zoom: number; showDims: boolean }) {
+const Layers = memo(function Layers({
+  walls,
+  openings,
+  unit,
+  zoom,
+  showDims,
+}: {
+  walls: Wall[]
+  openings: Opening[]
+  unit: Unit
+  zoom: number
+  showDims: boolean
+}) {
   return (
     <>
       <WallView walls={walls} />
+      <OpeningView openings={openings} walls={walls} unit={unit} zoom={zoom} showDims={showDims} />
       {showDims &&
         walls.map((w) => (
           <DimensionLabel
@@ -78,7 +93,13 @@ function EditorBody({ id }: { id: string }) {
   const area = useRef<HTMLDivElement>(null)
   const [, bump] = useReducer((n: number) => n + 1, 0)
 
-  const handlers = useMemo<Partial<Record<Tool, ToolHandler>>>(() => ({ select: noopTool(), wall: wallTool() }), [])
+  const handlers = useMemo<Partial<Record<Tool, ToolHandler>>>(() => ({
+      select: noopTool(),
+      wall: wallTool(),
+      door: openingTool("door"),
+      window: openingTool("window"),
+      walkway: openingTool("walkway"),
+    }), [])
   const handler = handlers[tool] ?? handlers.select!
 
   const setCamera = useCallback((c: Camera) => {
@@ -200,7 +221,7 @@ function EditorBody({ id }: { id: string }) {
         <div ref={area} className="relative min-h-0 min-w-0 flex-1">
           {camera && (
           <Viewport camera={camera} onCamera={setCamera} onPointer={onPointer}>
-            <Layers walls={project.walls} unit={project.unit} zoom={camera.zoom} showDims={showDims} />
+            <Layers walls={project.walls} openings={project.openings} unit={project.unit} zoom={camera.zoom} showDims={showDims} />
             {handler.preview?.(makeCtx())}
           </Viewport>
           )}

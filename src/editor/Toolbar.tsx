@@ -1,10 +1,13 @@
-import { MousePointer2, PenLine, Redo2, Undo2, type LucideIcon } from "lucide-react"
+import { AppWindow, DoorOpen, MousePointer2, MoveHorizontal, PenLine, Redo2, Undo2, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Tool } from "./useTool"
 
 export const TOOL_BUTTONS: { tool: Tool; label: string; icon: LucideIcon }[] = [
   { tool: "select", label: "Select", icon: MousePointer2 },
   { tool: "wall", label: "Wall", icon: PenLine },
+  { tool: "door", label: "Door", icon: DoorOpen },
+  { tool: "window", label: "Window", icon: AppWindow },
+  { tool: "walkway", label: "Walkway", icon: MoveHorizontal },
 ]
 
 const btn =

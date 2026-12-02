@@ -1,0 +1,76 @@
+import { DimensionLabel } from "@/canvas/DimensionLabel"
+import type { Opening, Unit, Wall } from "@/model/types"
+
+const FALLBACK_THICKNESS = 15
+
+export function OpeningShape({ opening: o, wall: w }: { opening: Opening; wall: Wall }) {
+  const t = w.thickness || FALLBACK_THICKNESS
+  const angle = (Math.atan2(w.b.y - w.a.y, w.b.x - w.a.x) * 180) / Math.PI
+  const len = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y)
+  const ux = (w.b.x - w.a.x) / len
+  const uy = (w.b.y - w.a.y) / len
+  const x = w.a.x + ux * o.offset
+  const y = w.a.y + uy * o.offset
+  const W = o.width
+  const line = { stroke: o.color, strokeWidth: 2, vectorEffect: "non-scaling-stroke" as const, fill: "none" }
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${angle})`} data-testid={`opening-${o.kind}`}>
+      <rect x={0} y={-t / 2} width={W} height={t} fill="var(--background)" />
+      {o.kind === "door" && (
+        <>
+          <line x1={0} y1={0} x2={0} y2={-W} {...line} />
+          <path d={`M ${W} 0 A ${W} ${W} 0 0 0 0 ${-W}`} {...line} strokeWidth={1} strokeDasharray="4 3" />
+        </>
+      )}
+      {o.kind === "window" && (
+        <>
+          <rect x={0} y={-t / 6} width={W} height={t / 3} fill={o.color} fillOpacity={0.5} />
+          <line x1={0} y1={-t / 6} x2={W} y2={-t / 6} {...line} strokeWidth={1} />
+          <line x1={0} y1={t / 6} x2={W} y2={t / 6} {...line} strokeWidth={1} />
+        </>
+      )}
+      {o.kind === "walkway" && (
+        <>
+          <line x1={0} y1={-t / 2} x2={0} y2={t / 2} {...line} strokeDasharray="4 3" />
+          <line x1={W} y1={-t / 2} x2={W} y2={t / 2} {...line} strokeDasharray="4 3" />
+        </>
+      )}
+    </g>
+  )
+}
+
+export function OpeningView({
+  openings,
+  walls,
+  unit,
+  zoom,
+  showDims,
+}: {
+  openings: Opening[]
+  walls: Wall[]
+  unit: Unit
+  zoom: number
+  showDims: boolean
+}) {
+  return (
+    <g>
+      {openings.map((o) => {
+        const w = walls.find((x) => x.id === o.wallId)
+        if (!w || w.a.x === w.b.x && w.a.y === w.b.y) return null
+        const len = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y)
+        const ux = (w.b.x - w.a.x) / len
+        const uy = (w.b.y - w.a.y) / len
+        const s = { x: w.a.x + ux * o.offset, y: w.a.y + uy * o.offset }
+        const e = { x: s.x + ux * o.width, y: s.y + uy * o.width }
+        return (
+          <g key={o.id}>
+            <OpeningShape opening={o} wall={w} />
+            {showDims && (
+              <DimensionLabel a={s} b={e} unit={unit} zoom={zoom} offsetCm={-(w.thickness || FALLBACK_THICKNESS) / 2 - 24 / zoom} />
+            )}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
