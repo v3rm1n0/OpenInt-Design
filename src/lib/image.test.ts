@@ -56,7 +56,6 @@ describe("prepareImage", () => {
     expect(r.dataUrl.length).toBeLessThan(2e6)
 
     const huge = deps({ width: 5000, height: 100 }, (t) => bytesUrl(t, 7e6))
-    await prepareImage("data:image/jpeg;base64,AAAA", "image/jpeg", huge)
     await expect(prepareImage("data:image/jpeg;base64,AAAA", "image/jpeg", huge)).rejects.toThrow(/too large/)
     expect(huge.calls.length).toBeLessThanOrEqual(24)
     expect(huge.released.done).toBe(true)
