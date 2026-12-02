@@ -67,9 +67,9 @@ export function resizeObject(o: Obj, p: Vec2): Pick<Obj, "x" | "y" | "w" | "h"> 
   let w = Math.max(MIN_SIZE, snap(l.x + o.w / 2))
   let h = Math.max(MIN_SIZE, snap(l.y + o.h / 2))
   if (o.kind === "circle") w = h = Math.max(w, h)
-  const fixed = rotate({ x: -o.w / 2, y: -o.h / 2 }, o.rotation)
-  const shift = rotate({ x: w / 2 - -o.w / 2, y: h / 2 - -o.h / 2 }, o.rotation)
-  return { x: o.x + fixed.x + shift.x, y: o.y + fixed.y + shift.y, w, h }
+  // New centre = fixed corner + R(w/2, h/2), with the fixed corner at c + R(-w0/2, -h0/2).
+  const shift = rotate({ x: (w - o.w) / 2, y: (h - o.h) / 2 }, o.rotation)
+  return { x: o.x + shift.x, y: o.y + shift.y, w, h }
 }
 
 export function rotateObject(o: Obj, p: Vec2): number {

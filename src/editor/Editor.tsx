@@ -259,7 +259,7 @@ function EditorBody({ id }: { id: string }) {
             {handler.preview?.(makeCtx())}
           </Viewport>
           )}
-          {handler.isActive?.() && (
+          {(handler.showsDone ?? handler.isActive)?.() && (
             <button
               type="button"
               onClick={() => {

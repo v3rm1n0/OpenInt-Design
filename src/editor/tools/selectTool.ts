@@ -20,6 +20,9 @@ interface Down {
 
 export function selectTool(): ToolHandler {
   let down: Down | null = null
+  const NONE: Record<string, Partial<Obj>> = {}
+
+  let cached: { d: Down; patch: Partial<Obj>; value: Record<string, Partial<Obj>> } | null = null
 
   const compute = (d: Down, world: Vec2): Partial<Obj> | undefined => {
     const o = d.target
@@ -34,7 +37,12 @@ export function selectTool(): ToolHandler {
       down = null
     },
     isActive: () => !!down?.moved && down.mode !== "empty",
-    overrides: () => (down?.moved && down.target && down.patch ? { [down.target.id]: down.patch } : {}),
+    showsDone: () => false,
+    overrides: () => {
+      if (!down?.moved || !down.target || !down.patch) return NONE
+      if (cached?.d !== down || cached.patch !== down.patch) cached = { d: down, patch: down.patch, value: { [down.target.id]: down.patch } }
+      return cached.value
+    },
     onPointer(e, ctx) {
       const { objects } = ctx.project
       if (e.type === "down") {
@@ -68,8 +76,8 @@ export function selectTool(): ToolHandler {
         return
       }
       if (d.target && d.patch) {
-        const o = d.target as unknown as Record<string, unknown>
-        const changed = Object.entries(d.patch).some(([k, v]) => o[k] !== v)
+        const o = d.target
+        const changed = (Object.keys(d.patch) as (keyof Obj)[]).some((k) => o[k] !== d.patch![k])
         if (changed) ctx.actions.updateObject(d.target.id, d.patch)
         ctx.actions.select([d.target.id])
       }

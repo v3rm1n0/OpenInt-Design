@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { ViewportPointerEvent } from "@/canvas/Viewport"
 import type { Obj, Project, Vec2 } from "@/model/types"
+import { worldHandles } from "@/canvas/objectGeometry"
 import { useProject } from "@/store/projectStore"
 import type { Tool, ToolCtx, ToolHandler } from "../useTool"
 import { labelTool } from "./labelTool"
@@ -104,7 +105,6 @@ describe("selectTool", () => {
   })
 
   it("dragging empty space pans the camera", () => {
-    selectTool().onPointer(ev("down", { x: 600, y: 600 }), ctx())
     const t = selectTool()
     t.onPointer(ev("down", { x: 600, y: 600 }), ctx())
     t.onPointer(ev("move", { x: 640, y: 600 }), ctx())
@@ -128,6 +128,65 @@ describe("selectTool", () => {
     // rotate handle at (200, 200-30-32)
     drag(selectTool(), { x: 200, y: 138 }, { x: 300, y: 200 })
     expect(objects()[0].rotation).toBe(90)
+  })
+})
+
+describe("selectTool history and edge cases", () => {
+  const setup = (p: Partial<Obj> = {}) => {
+    useProject.getState().addObject(obj(p))
+    useProject.getState().select(["o1"])
+  }
+
+  it("undo of a move restores the exact original object", () => {
+    setup()
+    const original = objects()[0]
+    drag(selectTool(), { x: 200, y: 200 }, { x: 260, y: 230 })
+    expect(objects()[0]).not.toEqual(original)
+    useProject.getState().undo()
+    expect(objects()[0]).toEqual(original)
+  })
+
+  it("undo of a resize restores the exact original object", () => {
+    setup({ rotation: 30 })
+    const original = objects()[0]
+    const h = worldHandles(original, 1).resize
+    drag(selectTool(), h, { x: h.x + 40, y: h.y + 30 })
+    expect(objects()[0].w).not.toBe(original.w)
+    useProject.getState().undo()
+    expect(objects()[0]).toEqual(original)
+  })
+
+  it("a cancelled drag leaves no overrides and no history", () => {
+    setup()
+    const before = useProject.getState().past.length
+    const t = selectTool()
+    t.onPointer(ev("down", { x: 200, y: 200 }), ctx())
+    t.onPointer(ev("move", { x: 280, y: 200 }), ctx())
+    expect(Object.keys(t.overrides!())).toHaveLength(1)
+    t.onPointer(ev("up", { x: 280, y: 200 }, { cancelled: true }), ctx())
+    expect(Object.keys(t.overrides!())).toHaveLength(0)
+    expect(useProject.getState().past.length).toBe(before)
+  })
+
+  it("overrides identity is stable when idle", () => {
+    const t = selectTool()
+    expect(t.overrides!()).toBe(t.overrides!())
+  })
+
+  it("the handle wins over the body when they overlap", () => {
+    setup({ w: 20, h: 20 })
+    // resize handle at (210,210) lies inside the 8px-tolerance body zone
+    drag(selectTool(), { x: 209, y: 209 }, { x: 249, y: 249 })
+    expect(objects()[0]).toMatchObject({ w: 60, h: 60 })
+  })
+
+  it("remove clears the selection, and undo does not resurrect stale ids", () => {
+    setup()
+    useProject.getState().remove(useProject.getState().selection)
+    expect(selection()).toEqual([])
+    useProject.getState().undo()
+    useProject.getState().undo()
+    expect(selection()).toEqual([])
   })
 })
 

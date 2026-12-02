@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest"
 import type { Obj } from "@/model/types"
-import { hitObject, hitTopmost, hitHandle, resizeObject, rotateObject } from "./objectGeometry"
+import { hitObject, hitTopmost, hitHandle, resizeObject, rotateObject, toLocal } from "./objectGeometry"
+
+const corner = (o: Obj, lx: number, ly: number) => {
+  const a = (o.rotation * Math.PI) / 180
+  return { x: o.x + lx * Math.cos(a) - ly * Math.sin(a), y: o.y + lx * Math.sin(a) + ly * Math.cos(a) }
+}
+const topLeft = (o: Obj) => corner(o, -o.w / 2, -o.h / 2)
+const near = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+  expect(a.x).toBeCloseTo(b.x, 6)
+  expect(a.y).toBeCloseTo(b.y, 6)
+}
 
 const block = (p: Partial<Obj> = {}): Obj => ({ id: "a", kind: "block", x: 0, y: 0, w: 100, h: 60, rotation: 0, color: "#fff", ...p })
 
@@ -46,5 +56,30 @@ describe("objectGeometry", () => {
     expect(rotateObject(block(), { x: 50, y: 0 })).toBe(90)
     expect(rotateObject(block(), { x: 50, y: -45 })).toBe(45)
     expect(rotateObject(block(), { x: -50, y: 0 })).toBe(270)
+  })
+
+  it.each([0, 90, 30])("keeps the top-left corner fixed in world space at rotation %i", (rotation) => {
+    for (const kind of ["block", "circle"] as const) {
+      const o = block({ kind, rotation, x: 130, y: -70, ...(kind === "circle" ? { w: 60, h: 60 } : {}) })
+      const target = corner(o, 85, 62)
+      const r = resizeObject(o, target)
+      const next = { ...o, ...r }
+      near(topLeft(next), topLeft(o))
+      if (kind === "circle") expect(r.w).toBe(r.h)
+      expect(toLocal(next, target).x).toBeLessThanOrEqual(next.w / 2 + 5)
+    }
+  })
+
+  it.each([0, 90, 30])("min-size clamp does not move the fixed corner at rotation %i", (rotation) => {
+    const o = block({ rotation, x: 40, y: 20 })
+    const r = resizeObject(o, corner(o, -900, -900))
+    expect(r).toMatchObject({ w: 10, h: 10 })
+    near(topLeft({ ...o, ...r }), topLeft(o))
+  })
+
+  it("matches the worked rotated example", () => {
+    const r = resizeObject(block({ rotation: 90 }), { x: -30, y: 70 })
+    expect(r.x).toBeCloseTo(0)
+    expect(r.y).toBeCloseTo(10)
   })
 })

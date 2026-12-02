@@ -24,6 +24,8 @@ export interface ToolHandler {
   reset?(): void
   /** True while a multi-step gesture is in progress. */
   isActive?(): boolean
+  /** Whether the "Done" button is shown; defaults to isActive. */
+  showsDone?(): boolean
 }
 
 export const noopTool = (): ToolHandler => ({ onPointer: () => false })
