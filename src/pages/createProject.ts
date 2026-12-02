@@ -28,3 +28,20 @@ export function readAsDataUrl(file: File): Promise<string> {
     r.readAsDataURL(file)
   })
 }
+
+export const MAX_IMAGE_BYTES = 25 * 1024 * 1024
+
+export function verifyImage(dataUrl: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve()
+    img.onerror = () => reject(new Error("undecodable"))
+    img.src = dataUrl
+  })
+}
+
+export function checkImageFile(file: File): string | null {
+  if (!file.type.startsWith("image/")) return "That file isn't an image. Choose a PNG, JPG or similar."
+  if (file.size > MAX_IMAGE_BYTES) return "That image is larger than 25 MB. Choose a smaller one."
+  return null
+}

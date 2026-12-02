@@ -98,9 +98,9 @@ export function ExportDialog({ project, onClose }: Omit<DialogProps, "onChanged"
     const url = URL.createObjectURL(encodeFile(full))
     const a = document.createElement("a")
     a.href = url
-    a.download = `${full.name}.openint.json`
+    a.download = `${full.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_")}.openint.json`
     a.click()
-    URL.revokeObjectURL(url)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   async function copyString() {

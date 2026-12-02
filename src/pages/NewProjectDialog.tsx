@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { navigate } from "@/router"
 import { saveProject } from "@/store/library"
-import { createProject, readAsDataUrl } from "./createProject"
+import { checkImageFile, createProject, readAsDataUrl, verifyImage } from "./createProject"
 
 interface Props {
   open: boolean
@@ -13,6 +13,15 @@ interface Props {
 }
 
 export function NewProjectDialog({ open, onOpenChange }: Props) {
+  return (
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange} title="New project">
+      <NewProjectForm onOpenChange={onOpenChange} />
+    </ResponsiveDialog>
+  )
+}
+
+// Rendered inside the dialog so its state resets whenever the dialog closes.
+function NewProjectForm({ onOpenChange }: Pick<Props, "onOpenChange">) {
   const [name, setName] = useState("")
   const [mode, setMode] = useState<"scratch" | "plan">("scratch")
   const [file, setFile] = useState<File | null>(null)
@@ -27,7 +36,11 @@ export function NewProjectDialog({ open, onOpenChange }: Props) {
     setBusy(true)
     setError(null)
     try {
-      const image = mode === "plan" && file ? await readAsDataUrl(file) : undefined
+      let image: string | undefined
+      if (mode === "plan" && file) {
+        image = await readAsDataUrl(file)
+        await verifyImage(image)
+      }
       const project = createProject(name.trim(), mode, image)
       try {
         await saveProject(project)
@@ -44,7 +57,7 @@ export function NewProjectDialog({ open, onOpenChange }: Props) {
   }
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange} title="New project">
+    <>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Label htmlFor="project-name">Name</Label>
         <Input
@@ -84,7 +97,12 @@ export function NewProjectDialog({ open, onOpenChange }: Props) {
               type="file"
               accept="image/*"
               className="h-11 py-2"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null
+                const problem = f ? checkImageFile(f) : null
+                setError(problem)
+                setFile(problem ? null : f)
+              }}
             />
           </>
         )}
@@ -93,6 +111,6 @@ export function NewProjectDialog({ open, onOpenChange }: Props) {
           Create
         </Button>
       </form>
-    </ResponsiveDialog>
+    </>
   )
 }

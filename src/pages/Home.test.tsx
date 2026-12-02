@@ -64,6 +64,8 @@ describe("Home", () => {
 
   it("exports a file named <name>.openint.json", async () => {
     await saveProject(createProject("Study", "scratch"))
+    const origCreate = URL.createObjectURL
+    const origRevoke = URL.revokeObjectURL
     const createObjectURL = vi.fn(() => "blob:x")
     URL.createObjectURL = createObjectURL
     URL.revokeObjectURL = vi.fn()
@@ -81,6 +83,8 @@ describe("Home", () => {
     expect(downloaded).toBe("Study.openint.json")
     expect(createObjectURL).toHaveBeenCalled()
     click.mockRestore()
+    URL.createObjectURL = origCreate
+    URL.revokeObjectURL = origRevoke
   })
 
   it("disables Copy string with a hint when the project has a background", async () => {
@@ -114,5 +118,128 @@ describe("Home", () => {
     await user.type(await screen.findByLabelText("Name"), "Volatile")
     await user.click(screen.getByRole("button", { name: "Create" }))
     expect(await screen.findByText(/Editor placeholder: Volatile/)).toBeInTheDocument()
+  })
+
+  it("sanitises path characters in the export file name", async () => {
+    await saveProject(createProject("a/b:c", "scratch"))
+    const origCreate = URL.createObjectURL
+    const origRevoke = URL.revokeObjectURL
+    URL.createObjectURL = vi.fn(() => "blob:x")
+    URL.revokeObjectURL = vi.fn()
+    let downloaded = ""
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloaded = this.download
+      })
+    const user = userEvent.setup()
+    render(<Home />)
+    await screen.findByText("a/b:c")
+    await user.click(screen.getByRole("button", { name: "Export a/b:c" }))
+    await user.click(await screen.findByRole("button", { name: "Export file" }))
+    expect(downloaded).toBe("a_b_c.openint.json")
+    click.mockRestore()
+    URL.createObjectURL = origCreate
+    URL.revokeObjectURL = origRevoke
+  })
+
+  describe("New dialog image validation", () => {
+    async function openPlan() {
+      const user = userEvent.setup({ applyAccept: false })
+      render(<Home />)
+      await user.click(await screen.findByRole("button", { name: /new project/i }))
+      await user.type(await screen.findByLabelText("Name"), "Plan")
+      await user.click(screen.getByRole("radio", { name: "From floor plan" }))
+      return user
+    }
+
+    it("rejects a non-image file", async () => {
+      const user = await openPlan()
+      await user.upload(
+        screen.getByLabelText("Floor plan image"),
+        new File(["hi"], "notes.txt", { type: "text/plain" }),
+      )
+      expect(await screen.findByRole("alert")).toHaveTextContent(/image/i)
+      expect(screen.getByRole("button", { name: "Create" })).toBeDisabled()
+    })
+
+    it("rejects an image over 25 MB", async () => {
+      const user = await openPlan()
+      const big = new File(["x"], "big.png", { type: "image/png" })
+      Object.defineProperty(big, "size", { value: 26 * 1024 * 1024 })
+      await user.upload(screen.getByLabelText("Floor plan image"), big)
+      expect(await screen.findByRole("alert")).toHaveTextContent(/25 MB/)
+    })
+
+    it("rejects an image that does not decode", async () => {
+      class BadImage {
+        onerror?: () => void
+        set src(_: string) {
+          setTimeout(() => this.onerror?.())
+        }
+      }
+      vi.stubGlobal("Image", BadImage)
+      const user = await openPlan()
+      await user.upload(
+        screen.getByLabelText("Floor plan image"),
+        new File(["x"], "bad.png", { type: "image/png" }),
+      )
+      await user.click(screen.getByRole("button", { name: "Create" }))
+      expect(await screen.findByRole("alert")).toHaveTextContent(/read|decode|image/i)
+      expect(await listProjects()).toHaveLength(0)
+    })
+
+    it("creates a plan project when the image decodes", async () => {
+      class GoodImage {
+        onload?: () => void
+        set src(_: string) {
+          setTimeout(() => this.onload?.())
+        }
+      }
+      vi.stubGlobal("Image", GoodImage)
+      const user = await openPlan()
+      await user.upload(
+        screen.getByLabelText("Floor plan image"),
+        new File(["x"], "ok.png", { type: "image/png" }),
+      )
+      await user.click(screen.getByRole("button", { name: "Create" }))
+      await waitFor(async () => expect(await listProjects()).toHaveLength(1))
+    })
+  })
+
+  describe("Import dialog file handling", () => {
+    async function openImport() {
+      const user = userEvent.setup({ applyAccept: false })
+      render(<Home />)
+      await user.click(await screen.findByRole("button", { name: /import/i }))
+      return user
+    }
+
+    it("rejects a file over 30 MB without reading it", async () => {
+      const user = await openImport()
+      const big = new File(["x"], "big.openint.json", { type: "application/json" })
+      Object.defineProperty(big, "size", { value: 31 * 1024 * 1024 })
+      const text = vi.spyOn(big, "text")
+      await user.upload(screen.getByLabelText("Or choose a file"), big)
+      expect(await screen.findByRole("alert")).toHaveTextContent(/30 MB/)
+      expect(text).not.toHaveBeenCalled()
+    })
+
+    it("reports a read failure accurately", async () => {
+      const user = await openImport()
+      const f = new File(["x"], "a.openint.json", { type: "application/json" })
+      vi.spyOn(f, "text").mockRejectedValue(new Error("nope"))
+      await user.upload(screen.getByLabelText("Or choose a file"), f)
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't read that file")
+    })
+
+    it("imports a valid file and allows re-picking the same file", async () => {
+      const user = await openImport()
+      const json = JSON.stringify(createProject("FromFile", "scratch"))
+      const input = screen.getByLabelText("Or choose a file") as HTMLInputElement
+      await user.upload(input, new File([json], "x.openint.json", { type: "application/json" }))
+      await waitFor(async () => expect(await listProjects()).toHaveLength(1))
+      expect(input.value).toBe("")
+    })
   })
 })

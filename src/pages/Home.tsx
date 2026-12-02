@@ -1,5 +1,5 @@
 import { CopyIcon, DownloadIcon, PencilIcon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   listProjects,
@@ -23,11 +23,16 @@ export function Home() {
   const [storageProblem, setStorageProblem] = useState(!persistenceAvailable())
   const [dialog, setDialog] = useState<Dialog>(null)
 
+  const refreshSeq = useRef(0)
   const refresh = useCallback(async () => {
+    const seq = ++refreshSeq.current
     try {
-      setProjects(await listProjects())
+      const list = await listProjects()
+      if (seq !== refreshSeq.current) return
+      setProjects(list)
+      setStorageProblem(!persistenceAvailable())
     } catch {
-      setStorageProblem(true)
+      if (seq === refreshSeq.current) setStorageProblem(true)
     }
   }, [])
 

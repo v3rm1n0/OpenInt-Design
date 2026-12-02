@@ -13,11 +13,30 @@ interface Props {
   onOpenChange: (open: boolean) => void
 }
 
+const MAX_FILE_BYTES = 30 * 1024 * 1024
+
 export function ImportDialog({ open, onOpenChange }: Props) {
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Import project"
+      description="Paste a project string or choose a .openint.json file."
+    >
+      <ImportForm onOpenChange={onOpenChange} />
+    </ResponsiveDialog>
+  )
+}
+
+// Rendered inside the dialog so its state resets whenever the dialog closes.
+function ImportForm({ onOpenChange }: Pick<Props, "onOpenChange">) {
   const [text, setText] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
   async function run(decode: () => Project | Promise<Project>) {
+    if (busy) return
+    setBusy(true)
     setError(null)
     try {
       const decoded = await decode()
@@ -26,21 +45,23 @@ export function ImportDialog({ open, onOpenChange }: Props) {
       onOpenChange(false)
       navigate(`/p/${project.id}/edit`)
     } catch (e) {
-      setError(
-        e instanceof ImportError
-          ? e.message
-          : "Couldn't save the imported project in this browser.",
-      )
+      setError(e instanceof ImportError ? e.message : "Couldn't import that project.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function readFile(file: File): Promise<string> {
+    if (file.size > MAX_FILE_BYTES) throw new ImportError("That file is larger than 30 MB.")
+    try {
+      return await file.text()
+    } catch {
+      throw new ImportError("Couldn't read that file.")
     }
   }
 
   return (
-    <ResponsiveDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Import project"
-      description="Paste a project string or choose a .openint.json file."
-    >
+    <>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -55,7 +76,7 @@ export function ImportDialog({ open, onOpenChange }: Props) {
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
-        <Button type="submit" className="h-11" disabled={text.trim() === ""}>
+        <Button type="submit" className="h-11" disabled={busy || text.trim() === ""}>
           Import string
         </Button>
         <Label htmlFor="import-file">Or choose a file</Label>
@@ -64,13 +85,16 @@ export function ImportDialog({ open, onOpenChange }: Props) {
           type="file"
           accept=".json,.openint.json,application/json"
           className="h-11 py-2"
+          disabled={busy}
           onChange={(e) => {
-            const file = e.target.files?.[0]
-            if (file) void run(async () => decodeFile(await file.text()))
+            const input = e.target
+            const file = input.files?.[0]
+            if (file) void run(async () => decodeFile(await readFile(file)))
+            input.value = ""
           }}
         />
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </form>
-    </ResponsiveDialog>
+    </>
   )
 }
