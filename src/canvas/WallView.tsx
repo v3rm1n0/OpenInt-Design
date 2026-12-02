@@ -77,7 +77,7 @@ const WallItem = memo(function WallItem({
         />
         <g transform={`translate(${w.a.x} ${w.a.y}) rotate(${angle})`}>
           {cuts.map((o) => (
-            <rect key={o.id} data-testid="wall-cut" x={o.offset} y={-t / 2 - 1} width={o.width} height={t + 2} fill="black" />
+            <rect key={o.id} data-testid="wall-cut" x={o.offset} y={-t / 2 - 1 - 2 / zoom} width={o.width} height={t + 2 + 4 / zoom} fill="black" />
           ))}
         </g>
       </mask>
@@ -85,6 +85,27 @@ const WallItem = memo(function WallItem({
     </g>
   )
 }, (p, n) => p.wall === n.wall && p.selected === n.selected && p.zoom === n.zoom && p.joinA === n.joinA && p.joinB === n.joinB && sameList(p.openings, n.openings))
+
+/**
+ * A 1px rim in --wall-outline drawn under every wall, so a stored wall colour close to the canvas
+ * background (a near-black wall in dark mode, a white one in light mode) still reads. All rims go
+ * beneath all walls so a rim never draws over a neighbour at a shared corner.
+ */
+const WallOutline = memo(function WallOutline({ wall: w, cut, zoom, joinA, joinB }: { wall: Wall; cut: boolean; zoom: number; joinA: boolean; joinB: boolean }) {
+  const t = w.thickness || FALLBACK_THICKNESS
+  const len = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y)
+  if (len === 0) return null
+  const px = 1 / zoom
+  const ux = ((w.b.x - w.a.x) / len) * px
+  const uy = ((w.b.y - w.a.y) / len) * px
+  return (
+    <g mask={cut ? `url(#${wallMaskId(w.id)})` : undefined} pointerEvents="none" data-testid="wall-outline">
+      <line x1={w.a.x - ux} y1={w.a.y - uy} x2={w.b.x + ux} y2={w.b.y + uy} stroke="var(--wall-outline)" strokeWidth={t + 2 * px} strokeLinecap="butt" />
+      {joinA && <circle cx={w.a.x} cy={w.a.y} r={t / 2 + px} fill="var(--wall-outline)" />}
+      {joinB && <circle cx={w.b.x} cy={w.b.y} r={t / 2 + px} fill="var(--wall-outline)" />}
+    </g>
+  )
+})
 
 /** Each wall is cut only by its own openings, via a mask in the wall's local frame. */
 export function WallView({
@@ -110,6 +131,16 @@ export function WallView({
   }, [walls])
   return (
     <g>
+      {walls.map((w) => (
+        <WallOutline
+          key={`rim-${w.id}`}
+          wall={w}
+          cut={byWall.has(w.id)}
+          zoom={zoom}
+          joinA={(ends.get(endKey(w.a)) ?? 0) > 1}
+          joinB={(ends.get(endKey(w.b)) ?? 0) > 1}
+        />
+      ))}
       {walls.map((w) => (
         <WallItem
           key={w.id}
