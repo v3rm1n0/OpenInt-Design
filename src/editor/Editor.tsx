@@ -37,7 +37,7 @@ const Layers = memo(function Layers({
 }) {
   return (
     <>
-      <WallView walls={walls} />
+      <WallView walls={walls} openings={openings} />
       <OpeningView openings={openings} walls={walls} unit={unit} zoom={zoom} showDims={showDims} />
       {showDims &&
         walls.map((w) => (
@@ -93,13 +93,16 @@ function EditorBody({ id }: { id: string }) {
   const area = useRef<HTMLDivElement>(null)
   const [, bump] = useReducer((n: number) => n + 1, 0)
 
-  const handlers = useMemo<Partial<Record<Tool, ToolHandler>>>(() => ({
+  const handlers = useMemo<Partial<Record<Tool, ToolHandler>>>(
+    () => ({
       select: noopTool(),
       wall: wallTool(),
       door: openingTool("door"),
       window: openingTool("window"),
       walkway: openingTool("walkway"),
-    }), [])
+    }),
+    [],
+  )
   const handler = handlers[tool] ?? handlers.select!
 
   const setCamera = useCallback((c: Camera) => {

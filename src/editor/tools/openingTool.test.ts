@@ -109,18 +109,32 @@ describe("openingTool", () => {
     expect(h.preview!(ctx())).not.toBeNull()
     h.onPointer(ev("down", { x: 200, y: 0 }), ctx())
     h.onPointer(ev("up", { x: 200, y: 0 }, { cancelled: true }), ctx())
-    h.onPointer(ev("up", { x: 200, y: 0 }, { cancelled: true }), ctx())
-    expect(openings()).toHaveLength(0)
+    expect(h.preview!(ctx())).toBeNull()
   })
 
-  it("previews a ghost only while near a wall and clears on cancel", () => {
+  it("measures the offset from wall.a on a reversed diagonal wall", () => {
+    useProject.getState().load(empty())
+    useProject.getState().addWall({ x: 300, y: 400 }, { x: 0, y: 0 })
+    tap(openingTool("door"), { x: 90, y: 120 })
+    expect(openings()[0].offset).toBeCloseTo(500 - 150 - 45, 5)
+    expect(openings()[0].width).toBe(90)
+  })
+
+  it("lets a thick wall's half-thickness exceed the screen tolerance", () => {
+    useProject.getState().load(empty())
+    useProject.getState().addWall({ x: 0, y: 0 }, { x: 400, y: 0 })
+    useProject.getState().updateWall(useProject.getState().project!.walls[0].id, { thickness: 60 })
+    tap(openingTool("door"), { x: 200, y: 25 }, 4)
+    expect(openings()).toHaveLength(1)
+  })
+
+  it("allows exactly 1cm overlap but refuses more", () => {
     const h = openingTool("door")
-    h.onPointer(ev("move", { x: 200, y: 100 }), ctx())
-    expect(h.preview!(ctx())).toBeNull()
-    h.onPointer(ev("move", { x: 200, y: 0 }), ctx())
-    expect(h.preview!(ctx())).not.toBeNull()
-    h.onPointer(ev("down", { x: 200, y: 0 }), ctx())
-    h.onPointer(ev("up", { x: 200, y: 0 }, { cancelled: true }), ctx())
-    expect(h.preview!(ctx())).toBeNull()
+    tap(h, { x: 100, y: 0 })
+    tap(h, { x: 100 + 89, y: 0 })
+    expect(openings()).toHaveLength(2)
+    tap(h, { x: 300, y: 0 })
+    tap(h, { x: 300 - 88, y: 0 })
+    expect(openings()).toHaveLength(3)
   })
 })
