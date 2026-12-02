@@ -13,7 +13,7 @@ import type { Unit } from "@/model/types"
 import { applyCalibration } from "@/model/calibration"
 import { StorageWarning } from "@/components/StorageWarning"
 import { loadProject, persistenceAvailable } from "@/store/library"
-import { useProject } from "@/store/projectStore"
+import { flushAutosave, useProject } from "@/store/projectStore"
 import { useEditorUi } from "./editorUi"
 import { isCalibrationSkipped, skipCalibration } from "./calibrationSkip"
 import { CalibrateDialog } from "./CalibrateDialog"
@@ -45,6 +45,10 @@ export function Editor({ id }: { id: string }) {
 
   useEffect(() => {
     let cancelled = false
+    if (useProject.getState().project?.id === id) {
+      setStatus("ready")
+      return
+    }
     setStatus("loading")
     loadProject(id)
       .then((p) => {
@@ -64,6 +68,7 @@ export function Editor({ id }: { id: string }) {
 }
 
 function EditorBody({ id }: { id: string }) {
+  useEffect(() => () => void flushAutosave(), [])
   const project = useProject((s) => s.project)
   const canUndo = useProject((s) => s.past.length > 0)
   const canRedo = useProject((s) => s.future.length > 0)

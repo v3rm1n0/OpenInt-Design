@@ -85,4 +85,18 @@ describe("Editor", () => {
     expect(screen.queryByTestId("wall-selected")).toBeNull()
     expect(screen.queryByLabelText("Thickness")).toBeNull()
   })
+
+  it("saves a pending edit when the editor unmounts and keeps undo history on re-entry", async () => {
+    const { useProject } = await import("@/store/projectStore")
+    const p = createProject("Keep", "scratch")
+    await saveProject(p)
+    const first = render(<Editor id={p.id} />)
+    await screen.findByRole("button", { name: "Wall" })
+    useProject.getState().addWall({ x: 0, y: 0 }, { x: 100, y: 0 })
+    first.unmount()
+    await vi.waitFor(async () => expect((await (await getDb()).get("projects", p.id))?.walls).toHaveLength(1), { timeout: 300 })
+    render(<Editor id={p.id} />)
+    expect(await screen.findAllByTestId("wall")).toHaveLength(1)
+    expect(useProject.getState().past).toHaveLength(1)
+  })
 })

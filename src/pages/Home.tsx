@@ -9,6 +9,7 @@ import {
   saveProject,
   type ProjectSummary,
 } from "@/store/library"
+import { useProject } from "@/store/projectStore"
 import { ImportDialog } from "./ImportDialog"
 import { NewProjectDialog } from "./NewProjectDialog"
 import { DeleteDialog, ExportDialog, RenameDialog } from "./ProjectDialogs"
@@ -38,6 +39,8 @@ export function Home() {
   }, [])
 
   useEffect(() => {
+    // Rename/delete/duplicate work on stored copies, so a project still held by the editor must not outlive this page.
+    useProject.getState().unload()
     void refresh()
   }, [refresh])
 

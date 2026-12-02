@@ -18,3 +18,12 @@ export function notifyUpdateAvailable(reload: () => void) {
     action: { label: "Reload", onClick: reload },
   })
 }
+
+/** Saves pending edits before the service worker swap reloads the page. */
+export async function reloadAfterFlush(flush: () => Promise<void>, update: () => void) {
+  try {
+    await flush()
+  } finally {
+    update()
+  }
+}

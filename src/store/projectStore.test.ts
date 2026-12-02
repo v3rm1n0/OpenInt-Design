@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { Project } from "@/model/types"
-import { useProject } from "./projectStore"
-import { loadProject } from "./library"
+import { flushAutosave, useProject } from "./projectStore"
+import { loadProject, saveProject } from "./library"
+import { getDb } from "./db"
 
 const empty = (): Project => ({
   version: 1,
@@ -164,5 +165,50 @@ describe("projectStore", () => {
     expect(mod.useProject.getState().persistenceOk).toBe(false)
     spy.mockRestore()
     vi.useRealTimers()
+  })
+
+  it("flushAutosave writes a pending edit without waiting for the debounce", async () => {
+    s().load({ ...empty(), id: "flushNow" })
+    s().rename("quick")
+    await flushAutosave()
+    expect((await (await getDb()).get("projects", "flushNow"))?.name).toBe("quick")
+  })
+
+  it("flushes on pagehide and when the page becomes hidden", async () => {
+    s().load({ ...empty(), id: "hide" })
+    s().rename("one")
+    window.dispatchEvent(new Event("pagehide"))
+    await vi.waitFor(async () => expect((await (await getDb()).get("projects", "hide"))?.name).toBe("one"), { timeout: 300 })
+    s().rename("two")
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true })
+    document.dispatchEvent(new Event("visibilitychange"))
+    Reflect.deleteProperty(document, "visibilityState")
+    await vi.waitFor(async () => expect((await (await getDb()).get("projects", "hide"))?.name).toBe("two"), { timeout: 300 })
+  })
+
+  it("loadProject waits for a save that is still in flight", async () => {
+    const db = await getDb()
+    const put = db.put.bind(db)
+    const spy = vi.spyOn(db, "put").mockImplementation(async (...a: Parameters<typeof put>) => {
+      await new Promise((r) => setTimeout(r, 80))
+      return put(...a)
+    })
+    void saveProject({ ...empty(), id: "slowSave", name: "new" })
+    expect((await loadProject("slowSave"))?.name).toBe("new")
+    spy.mockRestore()
+  })
+
+  it("persists once after the first successful save", async () => {
+    const persist = vi.fn().mockResolvedValue(true)
+    vi.stubGlobal("navigator", { ...navigator, storage: { persist } })
+    vi.resetModules()
+    const mod = await import("./projectStore")
+    mod.useProject.getState().load({ ...empty(), id: "persisted" })
+    mod.useProject.getState().rename("a")
+    await mod.flushAutosave()
+    mod.useProject.getState().rename("b")
+    await mod.flushAutosave()
+    expect(persist).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
   })
 })

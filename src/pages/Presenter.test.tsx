@@ -240,4 +240,14 @@ describe("Presenter", () => {
     render(<Presenter id={p.id} />)
     await waitFor(() => expect(screen.getByText(/Nothing to present yet/)).toBeInTheDocument())
   })
+
+  it("presents the in-memory project when the editor still holds it", async () => {
+    const { useProject } = await import("@/store/projectStore")
+    const p = createProject("Stale", "scratch")
+    await saveProject(p)
+    useProject.getState().load(p)
+    useProject.getState().rename("Fresh edit")
+    render(<Presenter id={p.id} />)
+    expect(screen.getByText("Fresh edit")).toBeInTheDocument()
+  })
 })

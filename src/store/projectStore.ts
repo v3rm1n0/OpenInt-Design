@@ -16,6 +16,7 @@ export type MoveResult = "moved" | "unchanged" | "zero-length" | "overlap"
 
 interface Actions {
   load: (p: Project) => void
+  unload: () => void
   addWall: (a: Vec2, b: Vec2) => string | undefined
   updateWall: (id: string, patch: Partial<Omit<Wall, "id">>) => void
   moveWallEndpoint: (id: string, which: "a" | "b", to: Vec2) => MoveResult
@@ -49,18 +50,31 @@ const pruneSelection = (sel: string[], p: Project) => {
   return sel.filter((id) => ids.has(id))
 }
 
+let askedPersist = false
+let lastSave: Promise<void> = Promise.resolve()
+
 async function persist(project: Project) {
   await saveProject(project)
   const ok = persistenceAvailable()
   if (useProject.getState().persistenceOk !== ok) useProject.setState({ persistenceOk: ok })
+  if (ok && !askedPersist) {
+    askedPersist = true
+    try {
+      await navigator.storage?.persist?.()
+    } catch {
+      // best effort: the browser may refuse or not support it
+    }
+  }
 }
 
-function flushAutosave() {
+/** Writes any pending edit now; resolves once it (and any earlier save) has settled. */
+export function flushAutosave(): Promise<void> {
   clearTimeout(timer)
   timer = undefined
   const project = useProject.getState().project
-  if (dirty && project) void persist(project)
+  if (dirty && project) lastSave = persist(project).catch(() => {})
   dirty = false
+  return lastSave
 }
 
 const DUPLICATE_OFFSET = 20
@@ -100,6 +114,13 @@ export const useProject = create<State & Actions>()((set, get) => {
       flushAutosave()
       suppressAutosave = true
       set({ project: p, selection: [], past: [], future: [] })
+      suppressAutosave = false
+    },
+
+    unload: () => {
+      flushAutosave()
+      suppressAutosave = true
+      set({ project: null, selection: [], past: [], future: [] })
       suppressAutosave = false
     },
 
@@ -234,3 +255,10 @@ useProject.subscribe((state, prev) => {
   clearTimeout(timer)
   timer = setTimeout(flushAutosave, AUTOSAVE_MS)
 })
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => void flushAutosave())
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") void flushAutosave()
+  })
+}

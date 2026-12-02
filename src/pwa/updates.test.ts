@@ -35,4 +35,13 @@ describe("pwa update toasts", () => {
     expect(canRegisterServiceWorker(true, { serviceWorker: {} })).toBe(false)
     expect(canRegisterServiceWorker(false, {})).toBe(false)
   })
+
+  it("flushes saves before triggering the update, even if the flush fails", async () => {
+    const { reloadAfterFlush } = await import("./updates")
+    const order: string[] = []
+    await reloadAfterFlush(async () => void order.push("flush"), () => order.push("update"))
+    expect(order).toEqual(["flush", "update"])
+    await expect(reloadAfterFlush(() => Promise.reject(new Error("x")), () => order.push("update2"))).rejects.toThrow()
+    expect(order).toContain("update2")
+  })
 })

@@ -6,6 +6,7 @@ import { fitCamera, recenterOnResize, type Camera } from "@/canvas/camera"
 import { cn } from "@/lib/utils"
 import type { Project } from "@/model/types"
 import { loadProject } from "@/store/library"
+import { useProject } from "@/store/projectStore"
 import { NotFound } from "./ProjectPlaceholder"
 
 type Load = { status: "loading" } | { status: "missing" } | { status: "ready"; project: Project }
@@ -50,6 +51,11 @@ export function Presenter({ id }: { id: string }) {
 
   useEffect(() => {
     let cancelled = false
+    const live = useProject.getState().project
+    if (live?.id === id) {
+      setState({ status: "ready", project: live })
+      return
+    }
     setState({ status: "loading" })
     loadProject(id)
       .then((p) => !cancelled && setState(p ? { status: "ready", project: p } : { status: "missing" }))

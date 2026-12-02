@@ -29,16 +29,30 @@ async function withStore<T>(useDb: (db: Db) => Promise<T>, useMemory: () => T): 
   }
 }
 
+const inflight = new Map<string, Set<Promise<void>>>()
+
+function track(id: string, save: Promise<void>): Promise<void> {
+  const set = inflight.get(id) ?? new Set()
+  inflight.set(id, set)
+  set.add(save)
+  const done = () => {
+    set.delete(save)
+    if (set.size === 0 && inflight.get(id) === set) inflight.delete(id)
+  }
+  save.then(done, done)
+  return save
+}
+
 export function saveProject(p: Project): Promise<void> {
   const rec: ProjectRecord = { ...p, updatedAt: Date.now() }
-  return withStore(
+  return track(p.id, withStore(
     async (db) => {
       await db.put("projects", rec)
     },
     () => {
       memory.set(p.id, rec)
     },
-  )
+  ))
 }
 
 function strip(rec: ProjectRecord | undefined): Project | undefined {
@@ -47,7 +61,9 @@ function strip(rec: ProjectRecord | undefined): Project | undefined {
   return project
 }
 
-export function loadProject(id: string): Promise<Project | undefined> {
+export async function loadProject(id: string): Promise<Project | undefined> {
+  // A save still in flight would otherwise lose the race against this read.
+  while (inflight.get(id)?.size) await Promise.allSettled([...inflight.get(id)!])
   return withStore(
     async (db) => strip(await db.get("projects", id)),
     () => strip(memory.get(id)),
