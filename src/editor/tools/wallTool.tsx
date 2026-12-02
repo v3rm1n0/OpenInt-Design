@@ -83,7 +83,11 @@ export function wallTool(): ToolHandler {
       }
       const d = down
       down = null
-      if (!d || d.id !== e.pointerId || e.cancelled || d.panning) return
+      if (!d || d.id !== e.pointerId) return
+      if (e.cancelled || d.panning) {
+        hover = null
+        return
+      }
       hover = e.world
       place(e.world, ctx)
     },

@@ -122,4 +122,12 @@ describe("wallTool", () => {
     h.onPointer(ev("move", { x: 200, y: 0 }), ctx())
     expect(h.preview!(ctx())).toBeNull()
   })
+
+  it("clears the preview when a gesture is cancelled", () => {
+    const h = wallTool()
+    tap(h, { x: 0, y: 0 })
+    h.onPointer(ev("down", { x: 100, y: 0 }), ctx())
+    h.onPointer(ev("up", { x: 100, y: 0 }, { cancelled: true }), ctx())
+    expect(h.preview!(ctx())).toBeNull()
+  })
 })
