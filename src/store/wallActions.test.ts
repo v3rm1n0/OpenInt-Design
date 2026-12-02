@@ -127,3 +127,17 @@ describe("duplicateSelection", () => {
     expect(steps()).toBe(before)
   })
 })
+
+describe("setColor", () => {
+  it("paints every id in one step and ignores no-ops", () => {
+    const a = s().addWall({ x: 0, y: 0 }, { x: 100, y: 0 })!
+    s().addObject({ id: "o1", kind: "block", x: 0, y: 0, w: 10, h: 10, rotation: 0, color: "#ccc" })
+    const before = steps()
+    s().setColor([a, "o1"], "#123456")
+    expect(steps()).toBe(before + 1)
+    expect(walls()[0].color).toBe("#123456")
+    expect(s().project!.objects[0].color).toBe("#123456")
+    s().setColor([a, "o1"], "#123456")
+    expect(steps()).toBe(before + 1)
+  })
+})

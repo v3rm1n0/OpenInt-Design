@@ -1,4 +1,4 @@
-import type { Opening, Vec2, Wall } from "./types";
+import type { Opening, Project, Vec2, Wall } from "./types";
 
 const NODE_TOLERANCE = 1;
 
@@ -64,6 +64,43 @@ export function clampOpening(o: Opening, w: Wall): Opening {
   const width = Math.min(o.width, len);
   const offset = Math.min(Math.max(o.offset, 0), len - width);
   return { ...o, width, offset };
+}
+
+/**
+ * Moving one endpoint drags every other wall endpoint within NODE_TOLERANCE of
+ * the old point. Returns the resulting walls and re-clamped openings (only the
+ * changed ones), or null if nothing moves or any wall would become zero-length.
+ */
+export function planEndpointMove(
+  p: Pick<Project, "walls" | "openings">,
+  wallId: string,
+  which: "a" | "b",
+  to: Vec2,
+): { walls: Wall[]; openings: Opening[] } | null {
+  const target = p.walls.find((w) => w.id === wallId);
+  if (!target || !Number.isFinite(to.x) || !Number.isFinite(to.y)) return null;
+  const old = target[which];
+  if (old.x === to.x && old.y === to.y) return null;
+  const near = (q: Vec2) => Math.hypot(q.x - old.x, q.y - old.y) <= NODE_TOLERANCE;
+  const walls: Wall[] = [];
+  for (const w of p.walls) {
+    const isTarget = w.id === wallId;
+    const moveA = isTarget ? which === "a" : near(w.a);
+    const moveB = isTarget ? which === "b" : near(w.b);
+    if (!moveA && !moveB) continue;
+    const next = { ...w, a: moveA ? to : w.a, b: moveB ? to : w.b };
+    if (!isValidWall(next.a, next.b)) return null;
+    walls.push(next);
+  }
+  const byId = new Map(walls.map((w) => [w.id, w]));
+  const openings: Opening[] = [];
+  for (const o of p.openings) {
+    const w = byId.get(o.wallId);
+    if (!w) continue;
+    const c = clampOpening(o, w);
+    if (c.offset !== o.offset || c.width !== o.width) openings.push(c);
+  }
+  return { walls, openings };
 }
 
 interface HalfEdge {

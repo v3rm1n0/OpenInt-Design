@@ -1,5 +1,5 @@
 import { create } from "zustand"
-import { clampOpening, isValidWall } from "@/model/geometry"
+import { clampOpening, isValidWall, planEndpointMove } from "@/model/geometry"
 import type { Background, Obj, Opening, Project, Unit, Vec2, Wall } from "@/model/types"
 import { pushCapped } from "./history"
 import { persistenceAvailable, saveProject } from "./library"
@@ -19,6 +19,7 @@ interface Actions {
   moveWallEndpoint: (id: string, which: "a" | "b", to: Vec2) => void
   setWallLength: (id: string, lengthCm: number) => void
   duplicateSelection: () => void
+  setColor: (ids: string[], color: string) => void
   addOpening: (o: Opening) => string | undefined
   updateOpening: (id: string, patch: Partial<Omit<Opening, "id">>) => void
   addObject: (o: Obj) => void
@@ -60,10 +61,7 @@ function flushAutosave() {
   dirty = false
 }
 
-const CONNECT_CM = 1
 const DUPLICATE_OFFSET = 20
-
-const near = (p: Vec2, q: Vec2) => Math.hypot(p.x - q.x, p.y - q.y) <= CONNECT_CM
 
 const reclamp = (p: Project, wallIds: Set<string>): Project => ({
   ...p,
@@ -116,27 +114,15 @@ export const useProject = create<State & Actions>()((set, get) => {
     },
     moveWallEndpoint: (id, which, to) => {
       const p0 = get().project
-      const w = p0?.walls.find((x) => x.id === id)
-      if (!p0 || !w || !Number.isFinite(to.x) || !Number.isFinite(to.y)) return
-      const old = w[which]
-      if (old.x === to.x && old.y === to.y) return
-      const moved = new Map<string, Partial<Wall>>()
-      for (const x of p0.walls) {
-        const patch: Partial<Wall> = {}
-        if (x.id === id ? which === "a" : near(x.a, old)) patch.a = to
-        if (x.id === id ? which === "b" : near(x.b, old)) patch.b = to
-        if (patch.a || patch.b) moved.set(x.id, patch)
-      }
-      for (const x of p0.walls) {
-        const patch = moved.get(x.id)
-        if (patch && !isValidWall(patch.a ?? x.a, patch.b ?? x.b)) return
-      }
-      commit((p) =>
-        reclamp(
-          { ...p, walls: p.walls.map((x) => (moved.has(x.id) ? { ...x, ...moved.get(x.id) } : x)) },
-          new Set(moved.keys()),
-        ),
-      )
+      const plan = p0 && planEndpointMove(p0, id, which, to)
+      if (!plan) return
+      const walls = new Map(plan.walls.map((w) => [w.id, w]))
+      const openings = new Map(plan.openings.map((o) => [o.id, o]))
+      commit((p) => ({
+        ...p,
+        walls: p.walls.map((w) => walls.get(w.id) ?? w),
+        openings: p.openings.map((o) => openings.get(o.id) ?? o),
+      }))
     },
     setWallLength: (id, lengthCm) => {
       const w = get().project?.walls.find((x) => x.id === id)
@@ -146,6 +132,15 @@ export const useProject = create<State & Actions>()((set, get) => {
       const len = Math.hypot(dx, dy)
       if (len === 0 || Math.abs(len - lengthCm) < 1e-9) return
       get().moveWallEndpoint(id, "b", { x: w.a.x + (dx / len) * lengthCm, y: w.a.y + (dy / len) * lengthCm })
+    },
+    setColor: (ids, color) => {
+      const p0 = get().project
+      if (!p0) return
+      const set = new Set(ids)
+      const changes = [...p0.walls, ...p0.openings, ...p0.objects].some((x) => set.has(x.id) && x.color !== color)
+      if (!changes) return
+      const paint = <T extends { id: string; color: string }>(list: T[]) => list.map((x) => (set.has(x.id) ? { ...x, color } : x))
+      commit((p) => ({ ...p, walls: paint(p.walls), openings: paint(p.openings), objects: paint(p.objects) }))
     },
     duplicateSelection: () => {
       const { project: p0, selection } = get()
