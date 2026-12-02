@@ -25,7 +25,11 @@ const TAP_SLOP_PX = 6
 function readOptions(): Options {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : DEFAULTS
+    const saved = raw ? JSON.parse(raw) : null
+    if (!saved || typeof saved !== "object") return DEFAULTS
+    const out = { ...DEFAULTS }
+    for (const k of Object.keys(DEFAULTS) as (keyof Options)[]) if (typeof saved[k] === "boolean") out[k] = saved[k]
+    return out
   } catch {
     return DEFAULTS
   }
@@ -67,13 +71,15 @@ function PresenterBody({ project }: { project: Project }) {
   const [camera, setCameraState] = useState<Camera | null>(null)
   const camRef = useRef<Camera | null>(null)
   const area = useRef<HTMLDivElement>(null)
-  const down = useRef<{ x: number; y: number } | null>(null)
+  // A tap is a gesture with exactly one pointer that ends in pointerup without travelling.
+  const gesture = useRef({ pointers: new Set<number>(), start: { x: 0, y: 0 }, isTap: false })
   const fitted = useRef(false)
   const moved = useRef(false)
   const [fullscreen, setFullscreen] = useState(false)
   const fullscreenOk = canFullscreen()
 
-  const rawSize = useImageSize(project.background?.image)
+  const [bgFailed, setBgFailed] = useState(false)
+  const rawSize = useImageSize(project.background?.image, () => setBgFailed(true))
   const bgSize = options.plan && rawSize ? { w: rawSize.width, h: rawSize.height } : undefined
   const bgRef = useRef(bgSize)
   bgRef.current = bgSize
@@ -93,6 +99,10 @@ function PresenterBody({ project }: { project: Project }) {
   }, [fit])
 
   // The image may decode after the first fit; refit once, unless the viewer already moved the camera.
+  useEffect(() => {
+    if (bgFailed && !moved.current) fit()
+  }, [bgFailed, fit])
+
   const hasBgSize = !!bgSize
   useEffect(() => {
     if (hasBgSize && !fitted.current && !moved.current) fit()
@@ -130,7 +140,7 @@ function PresenterBody({ project }: { project: Project }) {
       return next
     })
 
-  const empty = project.walls.length === 0 && project.objects.length === 0 && !project.background
+  const empty = project.walls.length === 0 && project.objects.length === 0 && (!project.background || bgFailed)
 
   const toggles: { key: keyof Options; label: string; hidden?: boolean }[] = [
     { key: "dimensions", label: "Dimensions" },
@@ -148,12 +158,21 @@ function PresenterBody({ project }: { project: Project }) {
         ref={area}
         className="absolute inset-0"
         onPointerDown={(e) => {
-          down.current = { x: e.clientX, y: e.clientY }
+          const g = gesture.current
+          if (g.pointers.size === 0) {
+            g.start = { x: e.clientX, y: e.clientY }
+            g.isTap = true
+          } else g.isTap = false
+          g.pointers.add(e.pointerId)
         }}
         onPointerUp={(e) => {
-          const d = down.current
-          down.current = null
-          if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < TAP_SLOP_PX) setBarVisible((v) => !v)
+          const g = gesture.current
+          if (!g.pointers.delete(e.pointerId)) return
+          if (g.pointers.size === 0 && g.isTap && Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) < TAP_SLOP_PX) setBarVisible((v) => !v)
+        }}
+        onPointerCancel={(e) => {
+          gesture.current.pointers.delete(e.pointerId)
+          gesture.current.isTap = false
         }}
       >
         {camera && (
