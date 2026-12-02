@@ -94,14 +94,16 @@ export function fitCamera(
   paddingPx = 32,
   bgSize?: { w: number; h: number },
 ): Camera {
+  const vw = Math.max(1, viewport.width || 0)
+  const vh = Math.max(1, viewport.height || 0)
+  const clamp = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z))
   const box = projectBounds(project, bgSize)
   if (!box) {
-    const zoom = Math.min(viewport.width, viewport.height) / EMPTY_VISIBLE_CM
-    return { zoom, x: -viewport.width / 2 / zoom, y: -viewport.height / 2 / zoom }
+    const zoom = clamp(Math.min(vw, vh) / EMPTY_VISIBLE_CM)
+    return { zoom, x: -vw / 2 / zoom, y: -vh / 2 / zoom }
   }
-  const availW = Math.max(1, viewport.width - 2 * paddingPx)
-  const availH = Math.max(1, viewport.height - 2 * paddingPx)
-  const raw = Math.min(availW / Math.max(box.w, 1e-6), availH / Math.max(box.h, 1e-6))
-  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, raw))
-  return { zoom, x: box.x + box.w / 2 - viewport.width / 2 / zoom, y: box.y + box.h / 2 - viewport.height / 2 / zoom }
+  const availW = Math.max(1, vw - 2 * paddingPx)
+  const availH = Math.max(1, vh - 2 * paddingPx)
+  const zoom = clamp(Math.min(availW / Math.max(box.w, 1e-6), availH / Math.max(box.h, 1e-6)))
+  return { zoom, x: box.x + box.w / 2 - vw / 2 / zoom, y: box.y + box.h / 2 - vh / 2 / zoom }
 }
