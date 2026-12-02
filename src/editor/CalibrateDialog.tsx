@@ -13,27 +13,30 @@ export function CalibrateDialog({
   open,
   unit,
   hasDrawing = false,
+  scaleDrawingDefault = true,
   onConfirm,
   onCancel,
 }: {
   open: boolean
   unit: Unit
   hasDrawing?: boolean
+  /** Whether "Also scale the drawing" starts ticked; off when a plan was just added or replaced under an existing drawing. */
+  scaleDrawingDefault?: boolean
   onConfirm: (cm: number, scaleDrawing: boolean) => void
   onCancel: () => void
 }) {
   return (
     <ResponsiveDialog open={open} onOpenChange={(o) => !o && onCancel()} title="Set the scale" description="What is the real distance between these points?">
-      {open && <Form unit={unit} hasDrawing={hasDrawing} onConfirm={onConfirm} onCancel={onCancel} />}
+      {open && <Form unit={unit} hasDrawing={hasDrawing} scaleDrawingDefault={scaleDrawingDefault} onConfirm={onConfirm} onCancel={onCancel} />}
     </ResponsiveDialog>
   )
 }
 
 // Mounted only while open so the typed value and error reset each time.
-function Form({ unit, hasDrawing, onConfirm, onCancel }: { unit: Unit; hasDrawing: boolean; onConfirm: (cm: number, scaleDrawing: boolean) => void; onCancel: () => void }) {
+function Form({ unit, hasDrawing, scaleDrawingDefault, onConfirm, onCancel }: { unit: Unit; hasDrawing: boolean; scaleDrawingDefault: boolean; onConfirm: (cm: number, scaleDrawing: boolean) => void; onCancel: () => void }) {
   const [text, setText] = useState("")
   const [error, setError] = useState<string | null>(null)
-  const [scaleDrawing, setScaleDrawing] = useState(true)
+  const [scaleDrawing, setScaleDrawing] = useState(scaleDrawingDefault)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()

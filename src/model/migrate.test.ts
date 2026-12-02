@@ -30,14 +30,21 @@ describe("migrate hardening", () => {
     expect(out.walls).toEqual(base().walls)
   })
 
-  it("rejects non-string and overlong names and labels", () => {
+  it("rejects non-string names and labels but trims overlong ones", () => {
     bad((p) => ((p as { name: unknown }).name = 5))
-    bad((p) => (p.name = "x".repeat(201)))
-    bad((p) => ((p.walls[0] as Record<string, unknown>).label = "x".repeat(201)))
     bad((p) => ((p.objects[0] as Record<string, unknown>).label = 7))
-    const ok = base()
-    ok.name = "x".repeat(200)
-    expect(() => migrate(ok)).not.toThrow()
+    const long = base()
+    long.name = "x".repeat(250)
+    ;(long.walls[0] as Record<string, unknown>).label = "y".repeat(201)
+    const out = migrate(long)
+    expect(out.name).toHaveLength(200)
+    expect((out.walls[0] as { label?: string }).label).toHaveLength(200)
+  })
+
+  it("does not split an emoji when trimming", () => {
+    const p = base()
+    p.name = "x".repeat(199) + "😀"
+    expect(migrate(p).name).toBe("x".repeat(199))
   })
 
   it("rejects colors that are not 3 or 6 digit hex", () => {
@@ -48,15 +55,15 @@ describe("migrate hardening", () => {
     bad((p) => (p.objects[0].color = "#12345678"))
   })
 
-  it("bounds thickness and object sizes", () => {
+  it("rejects zero sizes but clamps oversized ones so exports always re-import", () => {
     bad((p) => (p.walls[0].thickness = 0))
-    bad((p) => (p.walls[0].thickness = 201))
     bad((p) => (p.objects[0].w = 0))
-    bad((p) => (p.objects[0].h = 100001))
-    const ok = base()
-    ok.walls[0].thickness = 200
-    ok.objects[0].w = 100000
-    expect(() => migrate(ok)).not.toThrow()
+    const big = base()
+    big.walls[0].thickness = 1500
+    big.objects[0].h = 5_000_000
+    const out = migrate(big)
+    expect(out.walls[0].thickness).toBe(200)
+    expect(out.objects[0].h).toBe(100000)
   })
 
   it("rejects openings with no width and clamps the rest to their wall", () => {

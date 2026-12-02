@@ -94,6 +94,8 @@ function EditorBody({ id }: { id: string }) {
   const [tool, setTool] = useState<Tool>(uncalibrated ? "calibrate" : "select")
   const [hint, setHint] = useState<string | null>(uncalibrated ? SET_SCALE : null)
   const [pending, setPending] = useState<CalibrationRequest | null>(null)
+  // A drawing made to real measurements must not be rescaled by default when a plan is added or replaced under it.
+  const [scaleDrawingDefault, setScaleDrawingDefault] = useState(true)
   const fitPending = useRef(uncalibrated)
   const planOpen = useEditorUi((s) => s.planOpen)
   const snap = useEditorUi((s) => s.snap)
@@ -177,6 +179,10 @@ function EditorBody({ id }: { id: string }) {
   useEffect(() => {
     if (tool === "moveBg" && !planOpen && window.matchMedia?.("(max-width: 767px)").matches) changeTool("select")
   }, [tool, planOpen, changeTool])
+
+  useEffect(() => {
+    if (tool !== "calibrate") setScaleDrawingDefault(true)
+  }, [tool])
 
   const confirmCalibration = (cm: number, scaleDrawing: boolean) => {
     const bg = useProject.getState().project?.background
@@ -382,18 +388,20 @@ function EditorBody({ id }: { id: string }) {
           tool={tool}
           onTool={changeTool}
           onAdded={() => {
+            setScaleDrawingDefault(false)
             fitPending.current = true
             setHint(SET_SCALE)
             changeTool("calibrate")
           }}
           onReplaced={() => {
+            setScaleDrawingDefault(false)
             fitPending.current = true
             setHint("Image replaced — set the scale again")
             changeTool("calibrate")
           }}
         />
         <Toolbar tool={tool} onTool={changeTool} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} canDelete={selection.length > 0} onDelete={deleteSelection} planOpen={planOpen} onPlan={() => useEditorUi.getState().setPlanOpen(!planOpen)} />
-        <CalibrateDialog open={pending !== null} unit={project.unit} hasDrawing={project.walls.length + project.objects.length + project.openings.length > 0} onConfirm={confirmCalibration} onCancel={cancelCalibration} />
+        <CalibrateDialog open={pending !== null} unit={project.unit} hasDrawing={project.walls.length + project.objects.length + project.openings.length > 0} scaleDrawingDefault={scaleDrawingDefault} onConfirm={confirmCalibration} onCancel={cancelCalibration} />
       </div>
     </div>
   )

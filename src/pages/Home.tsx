@@ -47,7 +47,7 @@ export function Home() {
   async function duplicate(p: ProjectSummary) {
     try {
       const full = await loadProject(p.id)
-      if (full) await saveProject({ ...full, id: crypto.randomUUID(), name: `${full.name} copy` })
+      if (full) await saveProject({ ...full, id: crypto.randomUUID(), name: `${full.name} copy`.slice(0, 200) })
       await refresh()
     } catch {
       setStorageProblem(true)

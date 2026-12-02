@@ -131,3 +131,21 @@ describe("migrate hardening", () => {
     for (const unit of ["cm", "m", "ft-in"] as const) expect(migrate({ ...sample, unit }).unit).toBe(unit);
   });
 });
+
+describe("round trip of values the editor allows", () => {
+  it("re-imports a project with oversized walls, furniture and long names", () => {
+    const p = {
+      version: 1 as const,
+      id: "rt",
+      name: "n".repeat(190) + " copy copy",
+      unit: "m" as const,
+      walls: [{ id: "w1", a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, thickness: 1500, color: "#aabbcc", label: "l".repeat(200) }],
+      openings: [],
+      objects: [{ id: "o1", kind: "block" as const, x: 0, y: 0, w: 900_000, h: 60, rotation: 0, color: "#123" }],
+    }
+    const viaFile = decodeFile(JSON.stringify(p))
+    expect(viaFile.walls[0].thickness).toBe(200)
+    expect(viaFile.objects[0].w).toBe(100000)
+    expect(() => decodeString(encodeString(p))).not.toThrow()
+  })
+})

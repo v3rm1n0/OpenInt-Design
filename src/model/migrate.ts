@@ -27,7 +27,9 @@ function str(o: Rec, key: string, where: string): void {
 function text(o: Rec, key: string, where: string, optional = false): void {
   if (o[key] === undefined && optional) return;
   str(o, key, where);
-  if ((o[key] as string).length > MAX_TEXT) throw new ImportError(`Invalid ${where}.${key}: longer than ${MAX_TEXT} characters`);
+  // The editor never produces more than this, but older or hand-edited files may; trim instead of rejecting so backups stay restorable.
+  const v = o[key] as string;
+  if (v.length > MAX_TEXT) o[key] = v.slice(0, MAX_TEXT).replace(/[\uD800-\uDBFF]$/, "");
 }
 
 function color(o: Rec, where: string): void {
@@ -38,7 +40,9 @@ function color(o: Rec, where: string): void {
 function range(o: Rec, key: string, where: string, max: number): void {
   num(o, key, where);
   const v = o[key] as number;
-  if (v <= 0 || v > max) throw new ImportError(`Invalid ${where}.${key}: expected a number above 0 and at most ${max}`);
+  if (v <= 0) throw new ImportError(`Invalid ${where}.${key}: expected a number above 0`);
+  // Values above the cap are clamped rather than rejected: the editor itself allows larger sizes, and an export must always re-import.
+  if (v > max) o[key] = max;
 }
 
 const defined = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
