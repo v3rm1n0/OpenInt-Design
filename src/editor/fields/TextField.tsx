@@ -19,7 +19,7 @@ export function TextField({
       value={value}
       inputRef={inputRef}
       format={(v) => v ?? ""}
-      parse={(t) => ({ value: t.trim() || undefined })}
+      parse={(t) => ({ value: t.trim().slice(0, 200) || undefined })}
       onCommit={onCommit}
     />
   )

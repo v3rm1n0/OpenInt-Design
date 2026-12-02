@@ -35,6 +35,7 @@ export function RenameDialog({ project, onClose, onChanged }: DialogProps) {
         <Label htmlFor="rename-input">Name</Label>
         <Input
           id="rename-input"
+          maxLength={200}
           className="h-11"
           value={name}
           onChange={(e) => setName(e.target.value)}

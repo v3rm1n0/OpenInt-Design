@@ -63,6 +63,7 @@ function NewProjectForm({ onOpenChange }: Pick<Props, "onOpenChange">) {
         <Label htmlFor="project-name">Name</Label>
         <Input
           id="project-name"
+          maxLength={200}
           className="h-11"
           value={name}
           onChange={(e) => setName(e.target.value)}
