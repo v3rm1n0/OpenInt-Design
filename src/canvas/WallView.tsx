@@ -1,4 +1,4 @@
-import { memo } from "react"
+import { memo, useMemo } from "react"
 import type { Opening, Wall } from "@/model/types"
 
 const FALLBACK_THICKNESS = 15
@@ -8,6 +8,8 @@ const NO_IDS: string[] = []
 export const wallMaskId = (wallId: string) => `wallmask-${wallId}`
 
 export const SELECTION_COLOR = "#2563eb"
+
+const sameList = <T,>(a: T[], b: T[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
 const WallItem = memo(function WallItem({
   wall: w,
@@ -22,7 +24,7 @@ const WallItem = memo(function WallItem({
 }) {
   const t = w.thickness || FALLBACK_THICKNESS
   const color = w.color || "var(--foreground)"
-  const cuts = openings.filter((o) => o.wallId === w.id)
+  const cuts = openings
   const highlight = selected && (
     <line
       x1={w.a.x}
@@ -79,7 +81,7 @@ const WallItem = memo(function WallItem({
       <g mask={`url(#${id})`}>{line}</g>
     </g>
   )
-})
+}, (p, n) => p.wall === n.wall && p.selected === n.selected && p.zoom === n.zoom && sameList(p.openings, n.openings))
 
 /** Each wall is cut only by its own openings, via a mask in the wall's local frame. */
 export function WallView({
@@ -93,10 +95,15 @@ export function WallView({
   selection?: string[]
   zoom?: number
 }) {
+  const byWall = useMemo(() => {
+    const m = new Map<string, Opening[]>()
+    for (const o of openings) m.set(o.wallId, [...(m.get(o.wallId) ?? []), o])
+    return m
+  }, [openings])
   return (
     <g>
       {walls.map((w) => (
-        <WallItem key={w.id} wall={w} openings={openings} selected={selection.includes(w.id)} zoom={zoom} />
+        <WallItem key={w.id} wall={w} openings={byWall.get(w.id) ?? EMPTY} selected={selection.includes(w.id)} zoom={zoom} />
       ))}
     </g>
   )

@@ -112,7 +112,7 @@ describe("Inspector wall", () => {
   it("delete removes the wall and its openings", async () => {
     render(<Inspector />)
     select("w1")
-    await userEvent.click(screen.getByRole("button", { name: "Delete" }))
+    await userEvent.click(screen.getByRole("button", { name: "Delete selection" }))
     expect(s().project!.walls).toHaveLength(0)
     expect(s().project!.openings).toHaveLength(0)
   })
@@ -141,6 +141,80 @@ describe("Inspector wall", () => {
     render(<Inspector />)
     select("w1")
     expect(screen.getByText(/12\.00 m²/)).toBeInTheDocument()
+  })
+})
+
+describe("Inspector field behaviour", () => {
+  it("Enter commits and Escape reverts", async () => {
+    render(<Inspector />)
+    select("w1")
+    const el = screen.getByLabelText("Thickness")
+    await userEvent.clear(el)
+    await userEvent.type(el, "14{Enter}")
+    expect(wall().thickness).toBe(14)
+    await userEvent.clear(el)
+    await userEvent.type(el, "99{Escape}")
+    expect(el).toHaveValue("14 cm")
+    await userEvent.tab()
+    expect(wall().thickness).toBe(14)
+  })
+
+  it("parses ft-in input", async () => {
+    load("ft-in")
+    render(<Inspector />)
+    select("w1")
+    await type("Thickness", `3'3"`)
+    expect(wall().thickness).toBeCloseTo(99.06)
+  })
+
+  it("resets pending text when the unit changes", async () => {
+    render(<Inspector />)
+    select("w1")
+    const el = screen.getByLabelText("Thickness")
+    await userEvent.clear(el)
+    await userEvent.type(el, "55")
+    act(() => s().setUnit("m"))
+    expect(el).toHaveValue("0.10 m")
+    await userEvent.tab()
+    expect(wall().thickness).toBe(10)
+  })
+
+  it("rejects NaN, Infinity and huge values", async () => {
+    render(<Inspector />)
+    select("w1")
+    for (const t of ["NaN", "Infinity", "1e999"]) {
+      await type("Thickness", t)
+      expect(wall().thickness).toBe(10)
+    }
+    const el = await type("Thickness", "9".repeat(400))
+    expect(wall().thickness).toBe(10)
+    expect(screen.getByRole("alert")).toHaveTextContent(/too large/i)
+    expect(el).toHaveAttribute("aria-invalid", "true")
+  })
+
+  it("blur after a selection change does not commit to the new item", async () => {
+    act(() => s().addWall({ x: 0, y: 500 }, { x: 300, y: 500 }))
+    const w2 = s().project!.walls[1].id
+    render(<Inspector />)
+    select("w1")
+    const el = screen.getByLabelText("Thickness")
+    await userEvent.clear(el)
+    await userEvent.type(el, "55")
+    select(w2)
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    expect(s().project!.walls[1].thickness).toBe(10)
+    expect(screen.getByLabelText("Thickness")).toHaveValue("10 cm")
+  })
+
+  it("hints to move openings when a length change would overlap them", async () => {
+    act(() => {
+      s().addOpening({ id: "d2", wallId: "w1", offset: 200, width: 90, kind: "door", color: "#fff" })
+    })
+    render(<Inspector />)
+    select("w1")
+    await type("Length", "150")
+    expect(wall().b.x).toBe(300)
+    expect(screen.getByRole("alert")).toHaveTextContent("Move or remove openings first")
   })
 })
 
@@ -207,7 +281,7 @@ describe("Inspector selection states", () => {
     await userEvent.click(screen.getByRole("button", { name: "Color #2563eb" }))
     expect(wall().color).toBe("#2563eb")
     expect(s().project!.objects[0].color).toBe("#2563eb")
-    await userEvent.click(screen.getByRole("button", { name: "Delete" }))
+    await userEvent.click(screen.getByRole("button", { name: "Delete selection" }))
     expect(s().project!.walls).toHaveLength(0)
     expect(s().project!.objects).toHaveLength(0)
   })

@@ -7,7 +7,7 @@ import { SelectionHandles } from "@/canvas/SelectionHandles"
 import { WallHandles } from "@/canvas/WallHandles"
 import { WallView } from "@/canvas/WallView"
 import { Viewport, type ViewportPointerEvent } from "@/canvas/Viewport"
-import type { Camera } from "@/canvas/camera"
+import { recenterOnResize, type Camera } from "@/canvas/camera"
 import { NotFound } from "@/pages/ProjectPlaceholder"
 import { cn } from "@/lib/utils"
 import type { Obj, Opening, Unit, Wall } from "@/model/types"
@@ -131,6 +131,19 @@ function EditorBody({ id }: { id: string }) {
   useLayoutEffect(() => {
     const r = area.current?.getBoundingClientRect()
     setCamera(initialCamera(r?.width || 800, r?.height || 600))
+  }, [setCamera])
+
+  useEffect(() => {
+    const el = area.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    let size = { w: el.clientWidth, h: el.clientHeight }
+    const ro = new ResizeObserver(() => {
+      const next = { w: el.clientWidth, h: el.clientHeight }
+      if (camRef.current && (next.w !== size.w || next.h !== size.h)) setCamera(recenterOnResize(camRef.current, size, next))
+      size = next
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
   }, [setCamera])
 
   const changeTool = useCallback(

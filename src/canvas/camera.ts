@@ -27,3 +27,14 @@ export function zoomAt(c: Camera, screenPt: Vec2, factor: number): Camera {
 export function panBy(c: Camera, dxScreen: number, dyScreen: number): Camera {
   return { ...c, x: c.x - dxScreen / c.zoom, y: c.y - dyScreen / c.zoom }
 }
+
+export interface Size {
+  w: number
+  h: number
+}
+
+/** After the viewport resizes, keep the world point at its centre where it was; zoom is left alone. */
+export function recenterOnResize(c: Camera, from: Size, to: Size): Camera {
+  if (from.w <= 0 || from.h <= 0 || to.w <= 0 || to.h <= 0) return c
+  return { ...c, x: c.x + (from.w - to.w) / 2 / c.zoom, y: c.y + (from.h - to.h) / 2 / c.zoom }
+}

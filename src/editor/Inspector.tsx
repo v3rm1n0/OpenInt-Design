@@ -34,7 +34,7 @@ function Actions({ duplicate = true }: { duplicate?: boolean }) {
           <Copy /> Duplicate
         </Button>
       )}
-      <Button type="button" variant="destructive" className="h-11 flex-1" onClick={() => remove(useProject.getState().selection)}>
+      <Button type="button" variant="destructive" aria-label="Delete selection" className="h-11 flex-1" onClick={() => remove(useProject.getState().selection)}>
         <Trash2 /> Delete
       </Button>
     </div>
@@ -54,9 +54,9 @@ function WallPanel({ wall: w, project, labelRef }: { wall: Wall; project: Projec
         min={1}
         value={len}
         onCommit={(cm) => {
-          const before = useProject.getState().project
-          setWallLength(w.id, cm)
-          if (Math.abs(cm - len) > 1e-9 && useProject.getState().project === before) return "Would collapse a connected wall"
+          const result = setWallLength(w.id, cm)
+          if (result === "overlap") return "Move or remove openings first"
+          if (result === "zero-length") return "Would collapse a connected wall"
         }}
       />
       <LengthField label="Thickness" unit={unit} value={w.thickness} onCommit={(cm) => updateWall(w.id, { thickness: cm })} />
@@ -210,7 +210,7 @@ export function Inspector() {
       <div
         className={cn(
           "flex-col gap-3 overflow-y-auto px-3 pb-3",
-          expanded ? "flex max-h-[55vh]" : "hidden",
+          expanded ? "flex max-h-[55dvh] [@media(max-width:767px)_and_(orientation:landscape)_and_(max-height:500px)]:max-h-[45dvh]" : "hidden",
           "md:flex md:max-h-none md:min-h-0 md:flex-1",
         )}
       >

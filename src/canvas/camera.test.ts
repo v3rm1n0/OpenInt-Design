@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { screenToWorld, worldToScreen, zoomAt, type Camera } from "./camera"
+import { recenterOnResize, screenToWorld, worldToScreen, zoomAt, type Camera } from "./camera"
 
 const cam: Camera = { x: 120, y: -40, zoom: 0.8 }
 
@@ -36,5 +36,21 @@ describe("camera", () => {
     const after = screenToWorld(zoomAt(cam, pt, 1000), pt)
     expect(after.x).toBeCloseTo(before.x)
     expect(after.y).toBeCloseTo(before.y)
+  })
+})
+
+describe("recenterOnResize", () => {
+  it("keeps the world point at the viewport centre fixed and zoom unchanged", () => {
+    const old = { w: 800, h: 600 }
+    const next = { w: 800, h: 300 }
+    const before = screenToWorld(cam, { x: 400, y: 300 })
+    const c = recenterOnResize(cam, old, next)
+    expect(c.zoom).toBe(cam.zoom)
+    const after = screenToWorld(c, { x: 400, y: 150 })
+    expect(after.x).toBeCloseTo(before.x)
+    expect(after.y).toBeCloseTo(before.y)
+  })
+  it("ignores empty sizes", () => {
+    expect(recenterOnResize(cam, { w: 0, h: 0 }, { w: 500, h: 400 })).toBe(cam)
   })
 })

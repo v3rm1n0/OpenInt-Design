@@ -1,5 +1,5 @@
 import { panBy } from "@/canvas/camera"
-import { hitHandle, moveObject, resizeObject, rotateObject } from "@/canvas/objectGeometry"
+import { HANDLE_HIT_PX, hitHandle, moveObject, resizeObject, rotateObject } from "@/canvas/objectGeometry"
 import { clampOpening, planEndpointMove, projectOnWall, snapPoint } from "@/model/geometry"
 import type { Obj, Opening, Vec2, Wall } from "@/model/types"
 import type { ToolHandler } from "../useTool"
@@ -10,7 +10,6 @@ const GRID = 10
 const SNAP_PX = 12
 const OVERLAP_CM = 1
 const CONNECT_CM = 1
-export const WALL_HANDLE_HIT_PX = 44
 
 type Scene = { walls?: Wall[]; openings?: Opening[] }
 type Mode = "move" | "resize" | "rotate" | "pan" | "endpoint" | "slide"
@@ -76,7 +75,7 @@ export function selectTool(): ToolHandler {
         }
         const selectedWall = project.walls.find((w) => w.id === only)
         if (selectedWall) {
-          const r = WALL_HANDLE_HIT_PX / 2 / zoom
+          const r = HANDLE_HIT_PX / 2 / zoom
           const da = Math.hypot(selectedWall.a.x - e.world.x, selectedWall.a.y - e.world.y)
           const db = Math.hypot(selectedWall.b.x - e.world.x, selectedWall.b.y - e.world.y)
           if (Math.min(da, db) <= r) {
