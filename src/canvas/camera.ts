@@ -1,0 +1,29 @@
+import type { Vec2 } from "@/model/types"
+
+/** x,y: world point (cm) at the screen origin. zoom: pixels per world cm. */
+export interface Camera {
+  x: number
+  y: number
+  zoom: number
+}
+
+export const MIN_ZOOM = 0.05
+export const MAX_ZOOM = 20
+
+export function screenToWorld(c: Camera, p: Vec2): Vec2 {
+  return { x: p.x / c.zoom + c.x, y: p.y / c.zoom + c.y }
+}
+
+export function worldToScreen(c: Camera, p: Vec2): Vec2 {
+  return { x: (p.x - c.x) * c.zoom, y: (p.y - c.y) * c.zoom }
+}
+
+export function zoomAt(c: Camera, screenPt: Vec2, factor: number): Camera {
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, c.zoom * factor))
+  const w = screenToWorld(c, screenPt)
+  return { zoom, x: w.x - screenPt.x / zoom, y: w.y - screenPt.y / zoom }
+}
+
+export function panBy(c: Camera, dxScreen: number, dyScreen: number): Camera {
+  return { ...c, x: c.x - dxScreen / c.zoom, y: c.y - dyScreen / c.zoom }
+}
