@@ -66,7 +66,7 @@ function WallPanel({ wall: w, project, labelRef }: { wall: Wall; project: Projec
       <ColorField value={w.color} onCommit={(c) => setColor([w.id], c)} />
       <TextField label="Label" value={w.label} inputRef={labelRef} onCommit={(label) => updateWall(w.id, { label })} />
       {rooms.length > 0 && (
-        <p className="text-sm text-muted-foreground">Room area: {rooms.map((r) => formatArea(r.area, unit)).join(", ")}</p>
+        <p className="text-sm text-muted-foreground">Room area (centreline): {rooms.map((r) => formatArea(r.area, unit)).join(", ")}</p>
       )}
       <Actions />
     </>
@@ -139,7 +139,7 @@ function Summary({ project }: { project: Project }) {
       <p>
         {plural(project.walls.length, "wall")}, {plural(project.openings.length, "opening")}, {plural(project.objects.length, "object")}
       </p>
-      <p className="text-muted-foreground">{area > 0 ? `Total room area: ${formatArea(area, project.unit)}` : "No closed rooms yet"}</p>
+      <p className="text-muted-foreground">{area > 0 ? `Total room area (centreline): ${formatArea(area, project.unit)}` : "No closed rooms yet"}</p>
     </div>
   )
 }

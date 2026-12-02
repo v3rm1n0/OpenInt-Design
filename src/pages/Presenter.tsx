@@ -148,12 +148,12 @@ function PresenterBody({ project }: { project: Project }) {
 
   const empty = project.walls.length === 0 && project.objects.length === 0 && (!project.background || bgFailed)
 
-  const toggles: { key: keyof Options; label: string; hidden?: boolean }[] = [
+  const toggles: { key: keyof Options; label: string; hint?: string; hidden?: boolean }[] = [
     { key: "dimensions", label: "Dimensions" },
     { key: "labels", label: "Labels" },
     { key: "plan", label: "Plan", hidden: !project.background },
     { key: "heights", label: "Heights" },
-    { key: "rooms", label: "Room areas" },
+    { key: "rooms", label: "Room areas", hint: "Areas are measured to wall centrelines" },
   ]
 
   const barButton = "flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-2 text-sm font-medium hover:bg-muted"
@@ -237,6 +237,7 @@ function PresenterBody({ project }: { project: Project }) {
                     key={t.key}
                     type="button"
                     aria-pressed={options[t.key]}
+                    title={t.hint}
                     onClick={() => set(t.key)}
                     className={cn("min-h-11 min-w-11 rounded-lg border px-3 text-sm font-medium", options[t.key] ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
                   >

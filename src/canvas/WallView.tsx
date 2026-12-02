@@ -9,6 +9,8 @@ export const wallMaskId = (wallId: string) => `wallmask-${wallId}`
 
 export const SELECTION_COLOR = "#2563eb"
 
+const endKey = (p: { x: number; y: number }) => `${Math.round(p.x * 10)},${Math.round(p.y * 10)}`
+
 const sameList = <T,>(a: T[], b: T[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
 const WallItem = memo(function WallItem({
@@ -16,11 +18,15 @@ const WallItem = memo(function WallItem({
   openings,
   selected,
   zoom,
+  joinA,
+  joinB,
 }: {
   wall: Wall
   openings: Opening[]
   selected: boolean
   zoom: number
+  joinA: boolean
+  joinB: boolean
 }) {
   const t = w.thickness || FALLBACK_THICKNESS
   const color = w.color || "var(--foreground)"
@@ -34,22 +40,18 @@ const WallItem = memo(function WallItem({
       stroke={SELECTION_COLOR}
       strokeOpacity={0.6}
       strokeWidth={t + 6 / zoom}
-      strokeLinecap="round"
+      strokeLinecap="butt"
       pointerEvents="none"
       data-testid="wall-selected"
     />
   )
+  // Butt caps keep a free end exactly at the measured length; discs close the corner where walls meet.
   const line = (
-    <line
-      x1={w.a.x}
-      y1={w.a.y}
-      x2={w.b.x}
-      y2={w.b.y}
-      stroke={color}
-      strokeWidth={t}
-      strokeLinecap="round"
-      data-testid="wall"
-    />
+    <>
+      <line x1={w.a.x} y1={w.a.y} x2={w.b.x} y2={w.b.y} stroke={color} strokeWidth={t} strokeLinecap="butt" data-testid="wall" />
+      {joinA && <circle cx={w.a.x} cy={w.a.y} r={t / 2} fill={color} data-testid="wall-join" />}
+      {joinB && <circle cx={w.b.x} cy={w.b.y} r={t / 2} fill={color} data-testid="wall-join" />}
+    </>
   )
   if (cuts.length === 0) return <g>{highlight}{line}</g>
   const angle = (Math.atan2(w.b.y - w.a.y, w.b.x - w.a.x) * 180) / Math.PI
@@ -81,7 +83,7 @@ const WallItem = memo(function WallItem({
       <g mask={`url(#${id})`}>{line}</g>
     </g>
   )
-}, (p, n) => p.wall === n.wall && p.selected === n.selected && p.zoom === n.zoom && sameList(p.openings, n.openings))
+}, (p, n) => p.wall === n.wall && p.selected === n.selected && p.zoom === n.zoom && p.joinA === n.joinA && p.joinB === n.joinB && sameList(p.openings, n.openings))
 
 /** Each wall is cut only by its own openings, via a mask in the wall's local frame. */
 export function WallView({
@@ -100,10 +102,23 @@ export function WallView({
     for (const o of openings) m.set(o.wallId, [...(m.get(o.wallId) ?? []), o])
     return m
   }, [openings])
+  const ends = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const w of walls) for (const p of [w.a, w.b]) m.set(endKey(p), (m.get(endKey(p)) ?? 0) + 1)
+    return m
+  }, [walls])
   return (
     <g>
       {walls.map((w) => (
-        <WallItem key={w.id} wall={w} openings={byWall.get(w.id) ?? EMPTY} selected={selection.includes(w.id)} zoom={zoom} />
+        <WallItem
+          key={w.id}
+          wall={w}
+          openings={byWall.get(w.id) ?? EMPTY}
+          selected={selection.includes(w.id)}
+          zoom={zoom}
+          joinA={(ends.get(endKey(w.a)) ?? 0) > 1}
+          joinB={(ends.get(endKey(w.b)) ?? 0) > 1}
+        />
       ))}
     </g>
   )
