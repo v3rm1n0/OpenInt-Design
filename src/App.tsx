@@ -1,5 +1,6 @@
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { Toaster } from "@/components/ui/sonner"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { Editor } from "@/editor/Editor"
 import { NotFound } from "@/pages/ProjectPlaceholder"
 import { Presenter } from "@/pages/Presenter"
@@ -24,10 +25,12 @@ function Routes() {
 export default function App() {
   return (
     <ThemeProvider>
-      <ErrorBoundary>
-        <Routes />
-        <Toaster />
-      </ErrorBoundary>
+      <TooltipProvider delay={400}>
+        <ErrorBoundary>
+          <Routes />
+          <Toaster />
+        </ErrorBoundary>
+      </TooltipProvider>
     </ThemeProvider>
   )
 }
