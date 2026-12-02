@@ -57,4 +57,11 @@ describe("SceneView", () => {
     rerender(<SceneView project={p} camera={camera} onCamera={() => {}} showLabels={false} />)
     expect(queryByTestId("wall-label")).toBeNull()
   })
+
+  it("draws object labels in white on a dark fill", () => {
+    const p = project()
+    p.objects[0] = { ...p.objects[0], color: "#1e3a8a", label: "Sofa" }
+    const { getByText } = render(<SceneView project={p} camera={camera} onCamera={() => {}} />)
+    expect(getByText("Sofa").getAttribute("fill")).toBe("#fff")
+  })
 })

@@ -1,4 +1,5 @@
 import { memo } from "react"
+import { labelColorFor } from "@/lib/contrast"
 import { safeColor } from "@/lib/safeColor"
 import type { Obj } from "@/model/types"
 
@@ -21,7 +22,7 @@ const ObjectItem = memo(function ObjectItem({ obj: o, zoom, showLabel }: { obj: 
           textAnchor="middle"
           dominantBaseline="central"
           fontSize={LABEL_PX}
-          fill="#111"
+          fill={labelColorFor(o.color)}
           pointerEvents="none"
         >
           {o.label}
