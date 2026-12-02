@@ -92,6 +92,27 @@ describe("calibrateTool", () => {
     expect(h.isActive?.()).toBe(false)
   })
 
+  it("ignores taps outside the image bounds, with a small tolerance", () => {
+    const onPrompt = vi.fn()
+    const h = calibrateTool({ onPrompt, getSize: () => ({ width: 1000, height: 500 }) })
+    tap(h, { x: 50, y: 100 })
+    tap(h, { x: 600, y: 700 })
+    expect(h.isActive?.()).toBe(false)
+    tap(h, { x: 95, y: 100 })
+    expect(h.isActive?.()).toBe(true)
+    tap(h, { x: 1500, y: 100 })
+    expect(onPrompt).not.toHaveBeenCalled()
+    tap(h, { x: 1000, y: 100 })
+    expect(onPrompt).toHaveBeenCalledTimes(1)
+  })
+
+  it("is inert on a locked plan", () => {
+    useProject.getState().load(project(bg({ locked: true })))
+    const h = calibrateTool({ onPrompt: vi.fn() })
+    tap(h, { x: 200, y: 100 })
+    expect(h.isActive?.()).toBe(false)
+  })
+
   it("does not change the project until confirmed", () => {
     const h = calibrateTool({ onPrompt: () => {} })
     tap(h, { x: 200, y: 100 })

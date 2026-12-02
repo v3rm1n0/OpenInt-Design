@@ -3,7 +3,7 @@ import { Hand, ImagePlus, Lock, LockOpen, Ruler, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
-import { prepareImage } from "@/lib/image"
+import { ImageError, prepareImage } from "@/lib/image"
 import { readAsDataUrl, checkImageFile } from "@/pages/createProject"
 import { cn } from "@/lib/utils"
 import type { Background } from "@/model/types"
@@ -12,7 +12,7 @@ import type { Tool } from "./useTool"
 
 const MIN_OPACITY = 0.1
 
-export function BackgroundPanel({ background: bg, tool, onTool }: { background: Background; tool: Tool; onTool: (t: Tool) => void }) {
+export function BackgroundPanel({ background: bg, tool, onTool, onReplaced }: { background: Background; tool: Tool; onTool: (t: Tool) => void; onReplaced?: () => void }) {
   const { setBackground } = useProject.getState()
   const fileRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
@@ -28,8 +28,9 @@ export function BackgroundPanel({ background: bg, tool, onTool }: { background: 
       // The stored image shrank by `factor`, so the same world size needs proportionally fewer cm per pixel.
       setBackground({ ...current, image: dataUrl, pxPerCm: current.pxPerCm * factor })
       setError(null)
-    } catch {
-      setError("Couldn't read that image. Try another file.")
+      onReplaced?.()
+    } catch (e) {
+      setError(e instanceof ImageError ? e.message : "Couldn't read that image. Try another file.")
     }
   }
 
@@ -77,9 +78,10 @@ export function BackgroundPanel({ background: bg, tool, onTool }: { background: 
       >
         <Hand /> Move plan
       </Button>
-      <Button type="button" variant="outline" className={row} onClick={() => onTool("calibrate")}>
+      <Button type="button" variant="outline" disabled={bg.locked} className={row} onClick={() => onTool("calibrate")}>
         <Ruler /> Calibrate scale
       </Button>
+      {bg.locked && <p className="text-sm text-muted-foreground">Unlock the plan to calibrate</p>}
       <Button type="button" variant="outline" className={row} onClick={() => fileRef.current?.click()}>
         <ImagePlus /> Replace image
       </Button>

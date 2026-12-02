@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react"
+import { toast } from "sonner"
 import { ArrowLeft, Check, Play, Ruler, X } from "lucide-react"
 import { DimensionLabel } from "@/canvas/DimensionLabel"
 import { ObjectView } from "@/canvas/ObjectView"
@@ -16,6 +17,7 @@ import { applyCalibration } from "@/model/calibration"
 import { loadProject } from "@/store/library"
 import { useProject } from "@/store/projectStore"
 import { useEditorUi } from "./editorUi"
+import { isCalibrationSkipped, skipCalibration } from "./calibrationSkip"
 import { CalibrateDialog } from "./CalibrateDialog"
 import { Inspector } from "./Inspector"
 import { Toolbar } from "./Toolbar"
@@ -34,6 +36,7 @@ const VISIBLE_CM = 1000
 type Load = "loading" | "missing" | "ready"
 
 const FALLBACK_THICKNESS = 15
+const SET_SCALE = "Set the scale: tap two points with a known distance"
 
 const Layers = memo(function Layers({
   walls,
@@ -110,14 +113,18 @@ function EditorBody({ id }: { id: string }) {
   // A freshly imported, never-calibrated plan: start in calibration and fit the image on screen.
   const [uncalibrated] = useState(() => {
     const p = useProject.getState().project
-    return !!p?.background && p.background.pxPerCm === 1 && p.walls.length === 0
+    return !!p?.background && p.background.pxPerCm === 1 && p.walls.length === 0 && !isCalibrationSkipped(id)
   })
   const [tool, setTool] = useState<Tool>(uncalibrated ? "calibrate" : "select")
-  const [hint, setHint] = useState(uncalibrated)
+  const [hint, setHint] = useState<string | null>(uncalibrated ? SET_SCALE : null)
   const [pending, setPending] = useState<CalibrationRequest | null>(null)
   const fitPending = useRef(uncalibrated)
   const planOpen = useEditorUi((s) => s.planOpen)
   const imageSize = useImageSize(project?.background?.image)
+  const sizeRef = useRef(imageSize)
+  sizeRef.current = imageSize
+  const bgRef = useRef(project?.background)
+  bgRef.current = project?.background
   const [showDims, setShowDims] = useState(true)
   const [camera, setCameraState] = useState<Camera | null>(null)
   const camRef = useRef<Camera | null>(null)
@@ -134,7 +141,7 @@ function EditorBody({ id }: { id: string }) {
       block: objectTool("block"),
       circle: objectTool("circle"),
       label: labelTool(),
-      calibrate: calibrateTool({ onPrompt: setPending }),
+      calibrate: calibrateTool({ onPrompt: setPending, getSize: () => sizeRef.current }),
       moveBg: backgroundMoveTool(),
     }),
     [],
@@ -151,26 +158,32 @@ function EditorBody({ id }: { id: string }) {
     setCamera(initialCamera(r?.width || 800, r?.height || 600))
   }, [setCamera])
 
-  useEffect(() => {
-    const bg = project?.background
+  const tryFit = useCallback(() => {
+    const bg = bgRef.current
+    const size = sizeRef.current
     const r = area.current?.getBoundingClientRect()
-    if (!fitPending.current || !bg || !imageSize || !r?.width || !r.height) return
+    if (!fitPending.current || !bg || !size || !r?.width || !r.height) return
     fitPending.current = false
-    setCamera(fitBounds(backgroundBounds(bg, imageSize), { w: r.width, h: r.height }))
-  }, [project?.background, imageSize, setCamera])
+    setCamera(fitBounds(backgroundBounds(bg, size), { w: r.width, h: r.height }))
+  }, [setCamera])
+
+  useEffect(() => {
+    tryFit()
+  }, [project?.background, imageSize, tryFit])
 
   useEffect(() => {
     const el = area.current
     if (!el || typeof ResizeObserver === "undefined") return
     let size = { w: el.clientWidth, h: el.clientHeight }
     const ro = new ResizeObserver(() => {
+      tryFit()
       const next = { w: el.clientWidth, h: el.clientHeight }
       if (camRef.current && (next.w !== size.w || next.h !== size.h)) setCamera(recenterOnResize(camRef.current, size, next))
       size = next
     })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [setCamera])
+  }, [setCamera, tryFit])
 
   const changeTool = useCallback(
     (t: Tool) => {
@@ -193,7 +206,8 @@ function EditorBody({ id }: { id: string }) {
     if (bg && pending) useProject.getState().setBackground(applyCalibration(bg, pending.p1, pending.p2, cm))
     handlers.calibrate?.reset?.()
     setPending(null)
-    setHint(false)
+    setHint(null)
+    fitPending.current = true
     changeTool("select")
   }
   const cancelCalibration = () => {
@@ -326,7 +340,7 @@ function EditorBody({ id }: { id: string }) {
             camera={camera}
             onCamera={setCamera}
             onPointer={onPointer}
-            underlay={project.background && <BackgroundView background={handler.background?.() ?? project.background} />}
+            underlay={project.background && <BackgroundView background={handler.background?.() ?? project.background} onImageError={() => toast.error("Couldn't display the plan image")} />}
           >
             <Layers walls={walls} openings={openings} objects={project.objects} overrides={overrides} selection={selection} unit={project.unit} zoom={camera.zoom} showDims={showDims} />
             {selectedShown && <SelectionHandles obj={selectedShown} zoom={camera.zoom} />}
@@ -336,12 +350,13 @@ function EditorBody({ id }: { id: string }) {
           )}
           {hint && tool === "calibrate" && (
             <div role="status" className="absolute inset-x-3 top-3 flex items-center gap-1 rounded-lg border bg-background/95 pl-3 text-sm shadow">
-              <p className="min-w-0 flex-1 py-2">Set the scale: tap two points with a known distance</p>
+              <p className="min-w-0 flex-1 py-2">{hint}</p>
               <button
                 type="button"
                 aria-label="Skip scale setup"
                 onClick={() => {
-                  setHint(false)
+                  setHint(null)
+                  skipCalibration(id)
                   changeTool("select")
                 }}
                 className="flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-muted"
@@ -364,7 +379,16 @@ function EditorBody({ id }: { id: string }) {
             </button>
           )}
         </div>
-        <Inspector tool={tool} onTool={changeTool} />
+        <Inspector
+          tool={tool}
+          onTool={changeTool}
+          onReplaced={() => {
+            fitPending.current = true
+            if (useProject.getState().project?.background?.locked) return
+            setHint("Image replaced — set the scale again")
+            changeTool("calibrate")
+          }}
+        />
         <Toolbar tool={tool} onTool={changeTool} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} canDelete={selection.length > 0} onDelete={deleteSelection} hasPlan={!!project.background} planOpen={planOpen} onPlan={() => useEditorUi.getState().setPlanOpen(!planOpen)} />
         <CalibrateDialog open={pending !== null} unit={project.unit} onConfirm={confirmCalibration} onCancel={cancelCalibration} />
       </div>

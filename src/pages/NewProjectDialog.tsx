@@ -3,7 +3,7 @@ import { ResponsiveDialog } from "@/components/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { prepareImage } from "@/lib/image"
+import { ImageError, prepareImage } from "@/lib/image"
 import { navigate } from "@/router"
 import { saveProject } from "@/store/library"
 import { checkImageFile, createProject, readAsDataUrl } from "./createProject"
@@ -50,8 +50,8 @@ function NewProjectForm({ onOpenChange }: Pick<Props, "onOpenChange">) {
       }
       onOpenChange(false)
       navigate(`/p/${project.id}/edit`)
-    } catch {
-      setError("Couldn't read that image. Try another file.")
+    } catch (e) {
+      setError(e instanceof ImageError ? e.message : "Couldn't read that image. Try another file.")
     } finally {
       setBusy(false)
     }

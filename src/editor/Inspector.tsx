@@ -144,7 +144,7 @@ function Summary({ project }: { project: Project }) {
   )
 }
 
-export function Inspector({ tool = "select", onTool = () => {} }: { tool?: Tool; onTool?: (t: Tool) => void } = {}) {
+export function Inspector({ tool = "select", onTool = () => {}, onReplaced }: { tool?: Tool; onTool?: (t: Tool) => void; onReplaced?: () => void } = {}) {
   const project = useProject((s) => s.project)
   const selection = useProject((s) => s.selection)
   const focusToken = useEditorUi((s) => s.focusLabel)
@@ -197,7 +197,7 @@ export function Inspector({ tool = "select", onTool = () => {} }: { tool?: Tool;
     title = "Floor plan"
     body = (
       <>
-        <BackgroundPanel background={plan} tool={tool} onTool={onTool} />
+        <BackgroundPanel background={plan} tool={tool} onTool={onTool} onReplaced={onReplaced} />
         <Summary project={project} />
       </>
     )

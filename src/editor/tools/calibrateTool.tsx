@@ -5,9 +5,9 @@ import { tapGesture } from "./tapGesture"
 
 export { computePxPerCm } from "@/model/calibration"
 
-export const MARKER_HIT_PX = 44
 const MARKER_PX = 12
 const MIN_SEPARATION_PX = 4
+const BOUNDS_TOLERANCE_PX = 12
 
 export interface CalibrationRequest {
   p1: Vec2
@@ -17,7 +17,14 @@ export interface CalibrationRequest {
 }
 
 /** Two taps on the plan; the host app shows the length prompt via onPrompt and applies the result. */
-export function calibrateTool({ onPrompt }: { onPrompt: (req: CalibrationRequest) => void }): ToolHandler {
+export function calibrateTool({
+  onPrompt,
+  getSize,
+}: {
+  onPrompt: (req: CalibrationRequest) => void
+  /** Natural image size in pixels, once known; taps are then limited to the image. */
+  getSize?: () => { width: number; height: number } | null
+}): ToolHandler {
   let p1: Vec2 | null = null
   let p2: Vec2 | null = null
   let hover: Vec2 | null = null
@@ -26,7 +33,14 @@ export function calibrateTool({ onPrompt }: { onPrompt: (req: CalibrationRequest
 
   const taps = tapGesture((world, ctx) => {
     const bg = ctx.project.background
-    if (!bg || p2) return
+    if (!bg || bg.locked || p2) return
+    const size = getSize?.()
+    if (size) {
+      const tol = BOUNDS_TOLERANCE_PX / ctx.camera.zoom
+      const w = size.width / bg.pxPerCm
+      const h = size.height / bg.pxPerCm
+      if (world.x < bg.x - tol || world.y < bg.y - tol || world.x > bg.x + w + tol || world.y > bg.y + h + tol) return
+    }
     if (!p1) {
       p1 = world
       return
@@ -57,7 +71,6 @@ export function calibrateTool({ onPrompt }: { onPrompt: (req: CalibrationRequest
       const k = 1 / zoom
       const mark = (p: Vec2) => (
         <g key={`${p.x},${p.y}`}>
-          <circle cx={p.x} cy={p.y} r={(MARKER_HIT_PX / 2) * k} fill="transparent" />
           <circle cx={p.x} cy={p.y} r={(MARKER_PX / 2) * k} fill="var(--primary)" stroke="var(--background)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
         </g>
       )

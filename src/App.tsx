@@ -1,9 +1,10 @@
+import { Toaster } from "@/components/ui/sonner"
 import { Editor } from "@/editor/Editor"
 import { NotFound, ProjectPlaceholder } from "@/pages/ProjectPlaceholder"
 import { Home } from "@/pages/Home"
 import { useRoute } from "@/router"
 
-export default function App() {
+function Routes() {
   const route = useRoute()
   switch (route.name) {
     case "home":
@@ -15,4 +16,13 @@ export default function App() {
     default:
       return <NotFound />
   }
+}
+
+export default function App() {
+  return (
+    <>
+      <Routes />
+      <Toaster />
+    </>
+  )
 }

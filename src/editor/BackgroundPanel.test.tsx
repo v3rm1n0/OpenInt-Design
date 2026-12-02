@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it } from "vitest"
+import { imagePoint, worldPoint } from "@/model/calibration"
 import { createProject } from "@/pages/createProject"
 import { getDb } from "@/store/db"
 import { saveProject } from "@/store/library"
@@ -37,9 +38,12 @@ describe("plan editor", () => {
     expect(screen.queryByText(/Set the scale: tap/)).toBeNull()
   })
 
-  it("calibrates through two taps and the length prompt in one undo step", async () => {
+  it("calibrates to the exact scale, pins the first point and undoes in one step", async () => {
     const p = planProject()
+    p.background!.x = 40
+    p.background!.y = -25
     await saveProject(p)
+    const original = structuredClone(p.background!)
     const { container } = render(<Editor id={p.id} />)
     await screen.findByText(/Set the scale: tap/)
     const svg = container.querySelector("svg.select-none")!
@@ -48,16 +52,62 @@ describe("plan editor", () => {
       fireEvent.pointerDown(svg, o)
       fireEvent.pointerUp(svg, o)
     }
+    // jsdom viewport 800x600 gives zoom 0.6 and the origin at the centre: 120 screen px = 200 cm.
+    const zoom = 0.6
+    const p1 = { x: (100 - 400) / zoom, y: (100 - 300) / zoom }
     tap(100, 100)
-    tap(300, 100)
+    tap(220, 100)
     expect(await screen.findByText("What is the real distance between these points?")).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText(/Real distance/), "100")
     await userEvent.click(screen.getByRole("button", { name: "Set scale" }))
     const bg = useProject.getState().project!.background!
-    expect(bg.pxPerCm).toBeGreaterThan(0)
-    expect(bg.pxPerCm).not.toBe(1)
+    expect(bg.pxPerCm).toBeCloseTo(2, 9)
+    const pinned = worldPoint(bg, imagePoint(original, p1))
+    expect(pinned.x).toBeCloseTo(p1.x, 6)
+    expect(pinned.y).toBeCloseTo(p1.y, 6)
     expect(useProject.getState().past).toHaveLength(1)
     expect(screen.queryByText(/Set the scale: tap/)).toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }))
+    expect(useProject.getState().project!.background).toEqual(original)
+  })
+
+  it("Escape in the prompt aborts without a history entry", async () => {
+    const p = planProject()
+    await saveProject(p)
+    const { container } = render(<Editor id={p.id} />)
+    await screen.findByText(/Set the scale: tap/)
+    const svg = container.querySelector("svg.select-none")!
+    for (const x of [100, 220]) {
+      const o = { pointerId: 1, clientX: x, clientY: 100, pointerType: "touch", button: 0 }
+      fireEvent.pointerDown(svg, o)
+      fireEvent.pointerUp(svg, o)
+    }
+    await screen.findByLabelText(/Real distance/)
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByLabelText(/Real distance/)).toBeNull())
+    expect(useProject.getState().past).toHaveLength(0)
+  })
+
+  it("remembers Skip for the session", async () => {
+    const p = planProject()
+    await saveProject(p)
+    const first = render(<Editor id={p.id} />)
+    await userEvent.click(await screen.findByRole("button", { name: "Skip scale setup" }))
+    first.unmount()
+    render(<Editor id={p.id} />)
+    await screen.findByRole("button", { name: "Wall" })
+    expect(screen.queryByText(/Set the scale: tap/)).toBeNull()
+  })
+
+  it("disables calibration on a locked plan with a hint", async () => {
+    const p = planProject()
+    p.background!.pxPerCm = 2
+    p.background!.locked = true
+    await saveProject(p)
+    render(<Editor id={p.id} />)
+    await screen.findByRole("button", { name: "Wall" })
+    expect(screen.getByRole("button", { name: /Calibrate scale/ })).toBeDisabled()
+    expect(screen.getByText("Unlock the plan to calibrate")).toBeInTheDocument()
   })
 
   it("rejects an invalid length and cancel leaves the plan untouched", async () => {

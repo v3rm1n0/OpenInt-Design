@@ -1,0 +1,34 @@
+import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { createProject } from "@/pages/createProject"
+import { getDb } from "@/store/db"
+import { saveProject } from "@/store/library"
+import { useProject } from "@/store/projectStore"
+import { Editor } from "./Editor"
+
+vi.mock("@/lib/image", async (orig) => ({
+  ...(await orig<typeof import("@/lib/image")>()),
+  prepareImage: vi.fn(async () => ({ dataUrl: "data:image/jpeg;base64,BBBB", factor: 0.5 })),
+}))
+
+beforeEach(async () => {
+  await (await getDb()).clear("projects")
+})
+
+describe("Replace image", () => {
+  it("scales pxPerCm by the downscale factor and reopens calibration", async () => {
+    const p = createProject("Plan", "plan", "data:image/png;base64,AAAA")
+    p.background!.pxPerCm = 3
+    await saveProject(p)
+    render(<Editor id={p.id} />)
+    await screen.findByRole("button", { name: "Wall" })
+    expect(screen.queryByText(/Set the scale/)).toBeNull()
+    await userEvent.upload(screen.getByLabelText("Replacement plan image"), new File(["x"], "n.png", { type: "image/png" }))
+    expect(await screen.findByText("Image replaced — set the scale again")).toBeInTheDocument()
+    const bg = useProject.getState().project!.background!
+    expect(bg.image).toBe("data:image/jpeg;base64,BBBB")
+    expect(bg.pxPerCm).toBe(1.5)
+    expect(useProject.getState().past).toHaveLength(1)
+  })
+})
