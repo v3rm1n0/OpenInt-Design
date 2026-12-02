@@ -1,5 +1,5 @@
 import { create } from "zustand"
-import { isValidWall } from "@/model/geometry"
+import { clampOpening, isValidWall } from "@/model/geometry"
 import type { Background, Obj, Opening, Project, Unit, Vec2, Wall } from "@/model/types"
 import { pushCapped } from "./history"
 import { persistenceAvailable, saveProject } from "./library"
@@ -16,6 +16,9 @@ interface Actions {
   load: (p: Project) => void
   addWall: (a: Vec2, b: Vec2) => string | undefined
   updateWall: (id: string, patch: Partial<Omit<Wall, "id">>) => void
+  moveWallEndpoint: (id: string, which: "a" | "b", to: Vec2) => void
+  setWallLength: (id: string, lengthCm: number) => void
+  duplicateSelection: () => void
   addOpening: (o: Opening) => string | undefined
   updateOpening: (id: string, patch: Partial<Omit<Opening, "id">>) => void
   addObject: (o: Obj) => void
@@ -57,6 +60,19 @@ function flushAutosave() {
   dirty = false
 }
 
+const CONNECT_CM = 1
+const DUPLICATE_OFFSET = 20
+
+const near = (p: Vec2, q: Vec2) => Math.hypot(p.x - q.x, p.y - q.y) <= CONNECT_CM
+
+const reclamp = (p: Project, wallIds: Set<string>): Project => ({
+  ...p,
+  openings: p.openings.map((o) => {
+    const w = wallIds.has(o.wallId) ? p.walls.find((x) => x.id === o.wallId) : undefined
+    return w ? clampOpening(o, w) : o
+  }),
+})
+
 const DEFAULT_WALL = { thickness: 10, color: "#9ca3af" }
 
 export const useProject = create<State & Actions>()((set, get) => {
@@ -93,7 +109,56 @@ export const useProject = create<State & Actions>()((set, get) => {
     updateWall: (id, patch) => {
       const w = get().project?.walls.find((x) => x.id === id)
       if (!w || !isValidWall(patch.a ?? w.a, patch.b ?? w.b)) return
-      commit((p) => ({ ...p, walls: patchIn(p.walls, id, patch) }))
+      commit((p) => {
+        const next = { ...p, walls: patchIn(p.walls, id, patch) }
+        return patch.a || patch.b ? reclamp(next, new Set([id])) : next
+      })
+    },
+    moveWallEndpoint: (id, which, to) => {
+      const p0 = get().project
+      const w = p0?.walls.find((x) => x.id === id)
+      if (!p0 || !w || !Number.isFinite(to.x) || !Number.isFinite(to.y)) return
+      const old = w[which]
+      if (old.x === to.x && old.y === to.y) return
+      const moved = new Map<string, Partial<Wall>>()
+      for (const x of p0.walls) {
+        const patch: Partial<Wall> = {}
+        if (x.id === id ? which === "a" : near(x.a, old)) patch.a = to
+        if (x.id === id ? which === "b" : near(x.b, old)) patch.b = to
+        if (patch.a || patch.b) moved.set(x.id, patch)
+      }
+      for (const x of p0.walls) {
+        const patch = moved.get(x.id)
+        if (patch && !isValidWall(patch.a ?? x.a, patch.b ?? x.b)) return
+      }
+      commit((p) =>
+        reclamp(
+          { ...p, walls: p.walls.map((x) => (moved.has(x.id) ? { ...x, ...moved.get(x.id) } : x)) },
+          new Set(moved.keys()),
+        ),
+      )
+    },
+    setWallLength: (id, lengthCm) => {
+      const w = get().project?.walls.find((x) => x.id === id)
+      if (!w || !Number.isFinite(lengthCm) || lengthCm < 1) return
+      const dx = w.b.x - w.a.x
+      const dy = w.b.y - w.a.y
+      const len = Math.hypot(dx, dy)
+      if (len === 0 || Math.abs(len - lengthCm) < 1e-9) return
+      get().moveWallEndpoint(id, "b", { x: w.a.x + (dx / len) * lengthCm, y: w.a.y + (dy / len) * lengthCm })
+    },
+    duplicateSelection: () => {
+      const { project: p0, selection } = get()
+      if (!p0) return
+      const sel = new Set(selection)
+      const walls = p0.walls.filter((w) => sel.has(w.id))
+      const objects = p0.objects.filter((o) => sel.has(o.id))
+      if (walls.length === 0 && objects.length === 0) return
+      const d = DUPLICATE_OFFSET
+      const newWalls = walls.map((w) => ({ ...w, id: crypto.randomUUID(), a: { x: w.a.x + d, y: w.a.y + d }, b: { x: w.b.x + d, y: w.b.y + d } }))
+      const newObjects = objects.map((o) => ({ ...o, id: crypto.randomUUID(), x: o.x + d, y: o.y + d }))
+      commit((p) => ({ ...p, walls: [...p.walls, ...newWalls], objects: [...p.objects, ...newObjects] }))
+      set({ selection: [...newWalls, ...newObjects].map((x) => x.id) })
     },
     addOpening: (o) => {
       if (!get().project?.walls.some((w) => w.id === o.wallId)) return undefined
