@@ -147,3 +147,95 @@
     @apply font-sans;
     }
 }
+
+@layer utilities {
+  /* Screen reader only */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* Max-width 767px utilities */
+  @media (max-width: 767px) {
+    .max-sm\:sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .max-sm\:px-0 {
+      padding-left: 0;
+      padding-right: 0;
+    }
+  }
+
+  /* Min-height utilities for md breakpoint */
+  @media (min-width: 768px) {
+    .md\:min-h-8 {
+      min-height: 2rem;
+    }
+    .md\:min-h-11 {
+      min-height: 2.75rem;
+    }
+    .md\:pointer-events-none {
+      pointer-events: none;
+    }
+    .md\:my-1 {
+      margin-top: var(--space-1);
+      margin-bottom: var(--space-1);
+    }
+    .md\:data-vertical-h-px {
+      height: 1px;
+    }
+    .md\:data-vertical-w-6 {
+      width: 1.5rem;
+    }
+  }
+}
+
+@layer base {
+  /* Data attributes for base-ui components */
+  [data-open] { }
+  [data-closed] { }
+  [data-side="bottom"] { }
+  [data-side="top"] { }
+  [data-side="left"] { }
+  [data-side="right"] { }
+  [data-side="inline-end"] { }
+  [data-side="inline-start"] { }
+  [data-swipe-axis="x"] { }
+  [data-swipe-axis="y"] { }
+  [data-swipe-direction="down"] { }
+  [data-swipe-direction="up"] { }
+  [data-swipe-direction="left"] { }
+  [data-swipe-direction="right"] { }
+  [data-modal="true"] { }
+  [data-vertical] { }
+  [data-disabled] { }
+  [data-pressed] { }
+  [data-aria-pressed] { }
+  [data-aria-expanded] { }
+  [data-aria-invalid] { }
+  [data-slot] { }
+  [data-ending-style] { }
+  [data-starting-style] { }
+  [data-swiping] { }
+  [data-nested-drawer-open] { }
+  [data-nested-drawer-swiping] { }
+  [data-snap-points] { }
+  [data-popup-open] { }
+  [data-focus] { }
+  [data-hover] { }
+}
