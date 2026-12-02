@@ -1,4 +1,4 @@
-import type { Vec2 } from "@/model/types"
+import type { Project, Vec2 } from "@/model/types"
 
 /** x,y: world point (cm) at the screen origin. zoom: pixels per world cm. */
 export interface Camera {
@@ -50,4 +50,58 @@ export interface Box {
 export function fitBounds(box: Box, size: Size, padding = 0.08): Camera {
   const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (Math.min(size.w / box.w, size.h / box.h)) * (1 - padding)))
   return { zoom, x: box.x + box.w / 2 - size.w / 2 / zoom, y: box.y + box.h / 2 - size.h / 2 / zoom }
+}
+
+const FALLBACK_THICKNESS = 15
+const EMPTY_VISIBLE_CM = 1000
+
+/** World bounds (cm) of everything drawn; the background counts only when `bgSize` (image px) is given. */
+export function projectBounds(project: Project, bgSize?: { w: number; h: number }): Box | null {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  const grow = (x0: number, y0: number, x1: number, y1: number) => {
+    minX = Math.min(minX, x0)
+    minY = Math.min(minY, y0)
+    maxX = Math.max(maxX, x1)
+    maxY = Math.max(maxY, y1)
+  }
+  for (const w of project.walls) {
+    const r = (w.thickness || FALLBACK_THICKNESS) / 2
+    grow(Math.min(w.a.x, w.b.x) - r, Math.min(w.a.y, w.b.y) - r, Math.max(w.a.x, w.b.x) + r, Math.max(w.a.y, w.b.y) + r)
+  }
+  for (const o of project.objects) {
+    const t = (o.rotation * Math.PI) / 180
+    const c = Math.abs(Math.cos(t))
+    const s = Math.abs(Math.sin(t))
+    const hw = o.w / 2
+    const hh = o.h / 2
+    const hx = o.kind === "circle" ? Math.hypot(hw * c, hh * s) : hw * c + hh * s
+    const hy = o.kind === "circle" ? Math.hypot(hw * s, hh * c) : hw * s + hh * c
+    grow(o.x - hx, o.y - hy, o.x + hx, o.y + hy)
+  }
+  const bg = project.background
+  if (bg && bgSize) grow(bg.x, bg.y, bg.x + bgSize.w / bg.pxPerCm, bg.y + bgSize.h / bg.pxPerCm)
+  if (!Number.isFinite(minX)) return null
+  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
+}
+
+/** Camera that centres the project's content in the viewport with `paddingPx` free on every side. */
+export function fitCamera(
+  project: Project,
+  viewport: { width: number; height: number },
+  paddingPx = 32,
+  bgSize?: { w: number; h: number },
+): Camera {
+  const box = projectBounds(project, bgSize)
+  if (!box) {
+    const zoom = Math.min(viewport.width, viewport.height) / EMPTY_VISIBLE_CM
+    return { zoom, x: -viewport.width / 2 / zoom, y: -viewport.height / 2 / zoom }
+  }
+  const availW = Math.max(1, viewport.width - 2 * paddingPx)
+  const availH = Math.max(1, viewport.height - 2 * paddingPx)
+  const raw = Math.min(availW / Math.max(box.w, 1e-6), availH / Math.max(box.h, 1e-6))
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, raw))
+  return { zoom, x: box.x + box.w / 2 - viewport.width / 2 / zoom, y: box.y + box.h / 2 - viewport.height / 2 / zoom }
 }
