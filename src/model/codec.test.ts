@@ -4,6 +4,12 @@ import type { Project } from "./types";
 import { ImportError, decodeFile, decodeString, encodeFile, encodeString } from "./codec";
 import { migrate } from "./migrate";
 
+const b64url = (b: Uint8Array) =>
+  btoa(Array.from(b, (c) => String.fromCharCode(c)).join(""))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
 const sample: Project = {
   version: 1,
   id: "p1",
@@ -41,13 +47,13 @@ describe("codec", () => {
   });
 
   it("rejects a decompression bomb and oversized input", () => {
-    const bomb = Buffer.from(deflateSync(new Uint8Array(100 * 1024 * 1024))).toString("base64url");
+    const bomb = b64url(deflateSync(new Uint8Array(100 * 1024 * 1024)));
     expect(() => decodeString(bomb)).toThrow(/too large/);
     expect(() => decodeString("A".repeat(5 * 1024 * 1024 + 1))).toThrow(/too large/);
   });
 
   it("ignores a background key in the string form", () => {
-    const raw = Buffer.from(deflateSync(new TextEncoder().encode(JSON.stringify({ ...sample, background: "junk" })))).toString("base64url");
+    const raw = b64url(deflateSync(new TextEncoder().encode(JSON.stringify({ ...sample, background: "junk" }))));
     const out = decodeString(raw);
     expect(out.background).toBeUndefined();
   });
