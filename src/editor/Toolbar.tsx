@@ -1,4 +1,4 @@
-import { AppWindow, Circle, DoorOpen, MousePointer2, MoveHorizontal, PenLine, Redo2, Square, Tag, Trash2, Undo2, type LucideIcon } from "lucide-react"
+import { AppWindow, Circle, Image as ImageIcon, DoorOpen, MousePointer2, MoveHorizontal, PenLine, Redo2, Square, Tag, Trash2, Undo2, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Tool } from "./useTool"
 
@@ -25,6 +25,9 @@ export function Toolbar({
   onRedo,
   canDelete,
   onDelete,
+  hasPlan = false,
+  planOpen = false,
+  onPlan = () => {},
 }: {
   tool: Tool
   onTool: (t: Tool) => void
@@ -34,6 +37,9 @@ export function Toolbar({
   onRedo: () => void
   canDelete: boolean
   onDelete: () => void
+  hasPlan?: boolean
+  planOpen?: boolean
+  onPlan?: () => void
 }) {
   return (
     <nav
@@ -53,6 +59,12 @@ export function Toolbar({
           {label}
         </button>
       ))}
+      {hasPlan && (
+        <button type="button" aria-label="Plan" aria-pressed={planOpen} onClick={onPlan} className={cn(btn, "md:hidden", planOpen && "bg-muted")}>
+          <ImageIcon className="size-5" />
+          Plan
+        </button>
+      )}
       <div className="mx-1 h-6 w-px shrink-0 bg-border md:mx-0 md:my-1 md:h-px md:w-6" aria-hidden />
       <button type="button" aria-label="Undo" disabled={!canUndo} onClick={onUndo} className={btn}>
         <Undo2 className="size-5" />

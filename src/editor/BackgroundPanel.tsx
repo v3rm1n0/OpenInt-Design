@@ -1,0 +1,112 @@
+import { useRef, useState } from "react"
+import { Hand, ImagePlus, Lock, LockOpen, Ruler, Trash2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import { Slider } from "@/components/ui/slider"
+import { prepareImage } from "@/lib/image"
+import { readAsDataUrl, checkImageFile } from "@/pages/createProject"
+import { cn } from "@/lib/utils"
+import type { Background } from "@/model/types"
+import { useProject } from "@/store/projectStore"
+import type { Tool } from "./useTool"
+
+const MIN_OPACITY = 0.1
+
+export function BackgroundPanel({ background: bg, tool, onTool }: { background: Background; tool: Tool; onTool: (t: Tool) => void }) {
+  const { setBackground } = useProject.getState()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [opacity, setOpacity] = useState<number | null>(null)
+  const moving = tool === "moveBg"
+
+  const replace = async (file: File) => {
+    const problem = checkImageFile(file)
+    if (problem) return setError(problem)
+    try {
+      const { dataUrl, factor } = await prepareImage(await readAsDataUrl(file), file.type)
+      const current = useProject.getState().project?.background ?? bg
+      // The stored image shrank by `factor`, so the same world size needs proportionally fewer cm per pixel.
+      setBackground({ ...current, image: dataUrl, pxPerCm: current.pxPerCm * factor })
+      setError(null)
+    } catch {
+      setError("Couldn't read that image. Try another file.")
+    }
+  }
+
+  const row = "flex min-h-11 w-full items-center justify-start gap-2"
+  return (
+    <section aria-label="Floor plan" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="plan-opacity">Opacity</Label>
+        <Slider
+          id="plan-opacity"
+          aria-label="Plan opacity"
+          min={MIN_OPACITY}
+          max={1}
+          step={0.05}
+          value={[opacity ?? bg.opacity]}
+          onValueChange={(v) => setOpacity(Array.isArray(v) ? v[0] : v)}
+          onValueCommitted={(v) => {
+            const next = Array.isArray(v) ? v[0] : v
+            setOpacity(null)
+            if (next !== bg.opacity) setBackground({ ...bg, opacity: next })
+          }}
+          className="min-h-11"
+        />
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        aria-pressed={bg.locked}
+        className={row}
+        onClick={() => {
+          if (!bg.locked && moving) onTool("select")
+          setBackground({ ...bg, locked: !bg.locked })
+        }}
+      >
+        {bg.locked ? <Lock /> : <LockOpen />}
+        {bg.locked ? "Plan locked" : "Lock plan"}
+      </Button>
+      <Button
+        type="button"
+        variant={moving ? "default" : "outline"}
+        aria-pressed={moving}
+        disabled={bg.locked}
+        className={cn(row)}
+        onClick={() => onTool(moving ? "select" : "moveBg")}
+      >
+        <Hand /> Move plan
+      </Button>
+      <Button type="button" variant="outline" className={row} onClick={() => onTool("calibrate")}>
+        <Ruler /> Calibrate scale
+      </Button>
+      <Button type="button" variant="outline" className={row} onClick={() => fileRef.current?.click()}>
+        <ImagePlus /> Replace image
+      </Button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        aria-label="Replacement plan image"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ""
+          if (f) void replace(f)
+        }}
+      />
+      <Button
+        type="button"
+        variant="destructive"
+        className={row}
+        onClick={() => {
+          if (tool === "moveBg" || tool === "calibrate") onTool("select")
+          setBackground(undefined)
+        }}
+      >
+        <Trash2 /> Remove image
+      </Button>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </section>
+  )
+}

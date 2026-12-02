@@ -9,10 +9,12 @@ import type { Obj, Opening, Project, Wall } from "@/model/types"
 import { formatArea, formatLength } from "@/model/units"
 import { useProject } from "@/store/projectStore"
 import { useEditorUi } from "./editorUi"
+import { BackgroundPanel } from "./BackgroundPanel"
 import { ColorField } from "./fields/ColorField"
 import { LengthField } from "./fields/LengthField"
 import { NumberField } from "./fields/NumberField"
 import { TextField } from "./fields/TextField"
+import type { Tool } from "./useTool"
 
 const OVERLAP_CM = 1
 const DEFAULT_SILL_CM = 90
@@ -142,10 +144,11 @@ function Summary({ project }: { project: Project }) {
   )
 }
 
-export function Inspector() {
+export function Inspector({ tool = "select", onTool = () => {} }: { tool?: Tool; onTool?: (t: Tool) => void } = {}) {
   const project = useProject((s) => s.project)
   const selection = useProject((s) => s.selection)
   const focusToken = useEditorUi((s) => s.focusLabel)
+  const planOpen = useEditorUi((s) => s.planOpen)
   const [expanded, setExpanded] = useState(false)
   const [wantFocus, setWantFocus] = useState(false)
   const labelRef = useRef<HTMLInputElement>(null)
@@ -189,12 +192,23 @@ export function Inspector() {
   else if (obj) body = <ObjectPanel key={obj.id} obj={obj} project={project} labelRef={labelRef} />
 
   const hasSelection = selection.length > 0 && (selection.length > 1 || !!(wall || opening || obj))
+  const plan = !hasSelection && project.background ? project.background : undefined
+  if (plan) {
+    title = "Floor plan"
+    body = (
+      <>
+        <BackgroundPanel background={plan} tool={tool} onTool={onTool} />
+        <Summary project={project} />
+      </>
+    )
+  }
+  const showPlanMobile = !!plan && planOpen
   return (
     <aside
       aria-label="Inspector"
       className={cn(
         "shrink-0 flex-col border-t bg-background pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:w-80 md:border-t-0 md:border-l md:pr-0 md:pl-0",
-        hasSelection ? "flex" : "hidden md:flex",
+        hasSelection || showPlanMobile ? "flex" : "hidden md:flex",
       )}
     >
       <button
@@ -210,7 +224,7 @@ export function Inspector() {
       <div
         className={cn(
           "flex-col gap-3 overflow-y-auto px-3 pb-3",
-          expanded ? "flex max-h-[55dvh] [@media(max-width:767px)_and_(orientation:landscape)_and_(max-height:500px)]:max-h-[45dvh]" : "hidden",
+          expanded || showPlanMobile ? "flex max-h-[55dvh] [@media(max-width:767px)_and_(orientation:landscape)_and_(max-height:500px)]:max-h-[45dvh]" : "hidden",
           "md:flex md:max-h-none md:min-h-0 md:flex-1",
         )}
       >
