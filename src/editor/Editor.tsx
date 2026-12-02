@@ -362,6 +362,11 @@ function EditorBody({ id }: { id: string }) {
         <Inspector
           tool={tool}
           onTool={changeTool}
+          onAdded={() => {
+            fitPending.current = true
+            setHint(SET_SCALE)
+            changeTool("calibrate")
+          }}
           onReplaced={() => {
             fitPending.current = true
             if (useProject.getState().project?.background?.locked) return
@@ -369,7 +374,7 @@ function EditorBody({ id }: { id: string }) {
             changeTool("calibrate")
           }}
         />
-        <Toolbar tool={tool} onTool={changeTool} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} canDelete={selection.length > 0} onDelete={deleteSelection} hasPlan={!!project.background} planOpen={planOpen} onPlan={() => useEditorUi.getState().setPlanOpen(!planOpen)} />
+        <Toolbar tool={tool} onTool={changeTool} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} canDelete={selection.length > 0} onDelete={deleteSelection} planOpen={planOpen} onPlan={() => useEditorUi.getState().setPlanOpen(!planOpen)} />
         <CalibrateDialog open={pending !== null} unit={project.unit} onConfirm={confirmCalibration} onCancel={cancelCalibration} />
       </div>
     </div>

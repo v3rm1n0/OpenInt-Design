@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createProject } from "@/pages/createProject"
@@ -30,5 +30,31 @@ describe("Replace image", () => {
     expect(bg.image).toBe("data:image/jpeg;base64,BBBB")
     expect(bg.pxPerCm).toBe(1.5)
     expect(useProject.getState().past).toHaveLength(1)
+  })
+
+  it("adds a plan image to a project without one and starts calibration", async () => {
+    const p = createProject("Bare", "scratch")
+    await saveProject(p)
+    render(<Editor id={p.id} />)
+    await screen.findByRole("button", { name: "Wall" })
+    expect(useProject.getState().project!.background).toBeUndefined()
+    await userEvent.upload(screen.getByLabelText("Floor plan image"), new File(["x"], "n.png", { type: "image/png" }))
+    expect(await screen.findByText(/Set the scale/)).toBeInTheDocument()
+    const bg = useProject.getState().project!.background!
+    expect(bg).toMatchObject({ image: "data:image/jpeg;base64,BBBB", pxPerCm: 1, locked: false })
+    expect(screen.queryByLabelText("Floor plan image")).toBeNull()
+    expect(screen.getByRole("button", { name: "Wall" })).toHaveAttribute("aria-pressed", "false")
+    expect(useProject.getState().past).toHaveLength(1)
+  })
+
+  it("rejects a non-image file when adding a plan", async () => {
+    const p = createProject("Bare2", "scratch")
+    await saveProject(p)
+    render(<Editor id={p.id} />)
+    await screen.findByRole("button", { name: "Wall" })
+    const input = screen.getByLabelText("Floor plan image")
+    fireEvent.change(input, { target: { files: [new File(["x"], "n.txt", { type: "text/plain" })] } })
+    expect(await screen.findByRole("alert")).toHaveTextContent("isn't an image")
+    expect(useProject.getState().project!.background).toBeUndefined()
   })
 })

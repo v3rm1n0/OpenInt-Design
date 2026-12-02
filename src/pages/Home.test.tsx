@@ -87,15 +87,20 @@ describe("Home", () => {
     URL.revokeObjectURL = origRevoke
   })
 
-  it("disables Copy string with a hint when the project has a background", async () => {
+  it("copies the string for a project with a background and notes the image is left out", async () => {
     await saveProject(createProject("Plan", "plan", "data:image/png;base64,AAAA"))
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
     const user = userEvent.setup()
     render(<Home />)
     await screen.findByText("Plan")
     await user.click(screen.getByRole("button", { name: "Export Plan" }))
     const copy = await screen.findByRole("button", { name: "Copy string" })
-    expect(copy).toBeDisabled()
-    expect(screen.getByText(/background image/i)).toBeInTheDocument()
+    await waitFor(() => expect(copy).toBeEnabled())
+    expect(screen.getByText(/plan image is not included in the string/i)).toBeInTheDocument()
+    await user.click(copy)
+    expect(writeText).toHaveBeenCalledOnce()
+    expect(writeText.mock.calls[0][0]).toMatch(/^[A-Za-z0-9_-]+$/)
+    writeText.mockRestore()
   })
 
   it("deletes a project after confirmation", async () => {

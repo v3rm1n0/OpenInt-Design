@@ -122,12 +122,12 @@ export function ExportDialog({ project, onClose }: Omit<DialogProps, "onChanged"
       <Button className="h-11" disabled={!full} onClick={downloadFile}>
         Export file
       </Button>
-      <Button variant="outline" className="h-11" disabled={!full || hasBackground} onClick={copyString}>
+      <Button variant="outline" className="h-11" disabled={!full} onClick={copyString}>
         {copied ? "Copied" : "Copy string"}
       </Button>
       {hasBackground && (
         <p className="text-sm text-muted-foreground">
-          Strings can't include the background image. Use Export file to keep it.
+          The plan image is not included in the string — use Export file to keep it.
         </p>
       )}
     </ResponsiveDialog>

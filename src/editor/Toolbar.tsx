@@ -25,7 +25,6 @@ export function Toolbar({
   onRedo,
   canDelete,
   onDelete,
-  hasPlan = false,
   planOpen = false,
   onPlan = () => {},
 }: {
@@ -37,7 +36,6 @@ export function Toolbar({
   onRedo: () => void
   canDelete: boolean
   onDelete: () => void
-  hasPlan?: boolean
   planOpen?: boolean
   onPlan?: () => void
 }) {
@@ -59,12 +57,10 @@ export function Toolbar({
           {label}
         </button>
       ))}
-      {hasPlan && (
-        <button type="button" aria-label="Plan" aria-pressed={planOpen} onClick={onPlan} className={cn(btn, "md:hidden", planOpen && "bg-muted")}>
-          <ImageIcon className="size-5" />
-          Plan
-        </button>
-      )}
+      <button type="button" aria-label="Plan" aria-pressed={planOpen} onClick={onPlan} className={cn(btn, "md:hidden", planOpen && "bg-muted")}>
+        <ImageIcon className="size-5" />
+        Plan
+      </button>
       <div className="mx-1 h-6 w-px shrink-0 bg-border md:mx-0 md:my-1 md:h-px md:w-6" aria-hidden />
       <button type="button" aria-label="Undo" disabled={!canUndo} onClick={onUndo} className={btn}>
         <Undo2 className="size-5" />

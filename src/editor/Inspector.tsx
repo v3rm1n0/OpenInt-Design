@@ -9,7 +9,7 @@ import type { Obj, Opening, Project, Wall } from "@/model/types"
 import { formatArea, formatLength } from "@/model/units"
 import { useProject } from "@/store/projectStore"
 import { useEditorUi } from "./editorUi"
-import { BackgroundPanel } from "./BackgroundPanel"
+import { AddPlanButton, BackgroundPanel } from "./BackgroundPanel"
 import { ColorField } from "./fields/ColorField"
 import { LengthField } from "./fields/LengthField"
 import { NumberField } from "./fields/NumberField"
@@ -144,7 +144,12 @@ function Summary({ project }: { project: Project }) {
   )
 }
 
-export function Inspector({ tool = "select", onTool = () => {}, onReplaced }: { tool?: Tool; onTool?: (t: Tool) => void; onReplaced?: () => void } = {}) {
+export function Inspector({
+  tool = "select",
+  onTool = () => {},
+  onReplaced,
+  onAdded,
+}: { tool?: Tool; onTool?: (t: Tool) => void; onReplaced?: () => void; onAdded?: () => void } = {}) {
   const project = useProject((s) => s.project)
   const selection = useProject((s) => s.selection)
   const focusToken = useEditorUi((s) => s.focusLabel)
@@ -202,7 +207,15 @@ export function Inspector({ tool = "select", onTool = () => {}, onReplaced }: { 
       </>
     )
   }
-  const showPlanMobile = !!plan && planOpen
+  if (!hasSelection && !project.background) {
+    body = (
+      <>
+        <Summary project={project} />
+        <AddPlanButton onAdded={onAdded} />
+      </>
+    )
+  }
+  const showPlanMobile = !hasSelection && planOpen
   return (
     <aside
       aria-label="Inspector"

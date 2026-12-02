@@ -12,6 +12,53 @@ import type { Tool } from "./useTool"
 
 const MIN_OPACITY = 0.1
 
+type Prepared = { dataUrl: string; factor: number } | { error: string }
+
+async function preparePlanImage(file: File): Promise<Prepared> {
+  const problem = checkImageFile(file)
+  if (problem) return { error: problem }
+  try {
+    return await prepareImage(await readAsDataUrl(file), file.type)
+  } catch (e) {
+    return { error: e instanceof ImageError ? e.message : "Couldn't read that image. Try another file." }
+  }
+}
+
+/** Adds a floor plan image to a project that has none, then lets the caller start calibration. */
+export function AddPlanButton({ onAdded }: { onAdded?: () => void }) {
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const add = async (file: File) => {
+    const out = await preparePlanImage(file)
+    if ("error" in out) return setError(out.error)
+    setError(null)
+    useProject.getState().setBackground({ image: out.dataUrl, pxPerCm: 1, x: 0, y: 0, opacity: 0.5, locked: false })
+    onAdded?.()
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Button type="button" variant="outline" className="flex min-h-11 w-full items-center justify-start gap-2" onClick={() => fileRef.current?.click()}>
+        <ImagePlus /> Add floor plan image
+      </Button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        aria-label="Floor plan image"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ""
+          if (f) void add(f)
+        }}
+      />
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </div>
+  )
+}
+
 export function BackgroundPanel({ background: bg, tool, onTool, onReplaced }: { background: Background; tool: Tool; onTool: (t: Tool) => void; onReplaced?: () => void }) {
   const { setBackground } = useProject.getState()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -20,18 +67,13 @@ export function BackgroundPanel({ background: bg, tool, onTool, onReplaced }: { 
   const moving = tool === "moveBg"
 
   const replace = async (file: File) => {
-    const problem = checkImageFile(file)
-    if (problem) return setError(problem)
-    try {
-      const { dataUrl, factor } = await prepareImage(await readAsDataUrl(file), file.type)
-      const current = useProject.getState().project?.background ?? bg
-      // The stored image shrank by `factor`, so the same world size needs proportionally fewer cm per pixel.
-      setBackground({ ...current, image: dataUrl, pxPerCm: current.pxPerCm * factor })
-      setError(null)
-      onReplaced?.()
-    } catch (e) {
-      setError(e instanceof ImageError ? e.message : "Couldn't read that image. Try another file.")
-    }
+    const out = await preparePlanImage(file)
+    if ("error" in out) return setError(out.error)
+    const current = useProject.getState().project?.background ?? bg
+    // The stored image shrank by `factor`, so the same world size needs proportionally fewer cm per pixel.
+    setBackground({ ...current, image: out.dataUrl, pxPerCm: current.pxPerCm * out.factor })
+    setError(null)
+    onReplaced?.()
   }
 
   const row = "flex min-h-11 w-full items-center justify-start gap-2"
