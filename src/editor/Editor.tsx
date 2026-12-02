@@ -28,6 +28,18 @@ import { selectTool } from "./tools/selectTool"
 import { wallTool } from "./tools/wallTool"
 import { type Tool, type ToolCtx, type ToolHandler } from "./useTool"
 
+const TOOL_CURSOR: Partial<Record<Tool, string>> = {
+  wall: "crosshair",
+  door: "crosshair",
+  window: "crosshair",
+  walkway: "crosshair",
+  block: "crosshair",
+  circle: "crosshair",
+  calibrate: "crosshair",
+  label: "pointer",
+  moveBg: "move",
+}
+
 const UNITS: Unit[] = ["cm", "m", "ft-in"]
 const VISIBLE_CM = 1000
 
@@ -322,6 +334,7 @@ function EditorBody({ id }: { id: string }) {
             camera={camera}
             onCamera={setCamera}
             onPointer={onPointer}
+            getCursor={() => handler.cursor?.(makeCtx()) ?? TOOL_CURSOR[tool]}
             showDimensions={showDims}
             overrides={overrides}
             selection={selection}

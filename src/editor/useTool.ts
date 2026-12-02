@@ -30,6 +30,8 @@ export interface ToolHandler {
   reset?(): void
   /** True while a multi-step gesture is in progress. */
   isActive?(): boolean
+  /** CSS cursor for the current hover/gesture state; the editor falls back to a per-tool default. */
+  cursor?(ctx: ToolCtx): string | undefined
   /** Whether the "Done" button is shown; defaults to isActive. */
   showsDone?(): boolean
 }

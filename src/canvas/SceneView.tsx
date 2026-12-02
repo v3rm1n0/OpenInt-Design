@@ -115,6 +115,7 @@ export interface SceneViewProps {
   showRooms?: boolean
   readOnly?: boolean
   onPointer?: (e: ViewportPointerEvent) => boolean | void
+  getCursor?: () => string | undefined
   /** Live per-object patches while an object is being dragged. */
   overrides?: Record<string, Partial<Obj>>
   selection?: string[]
@@ -139,6 +140,7 @@ export function SceneView({
   showRooms = false,
   readOnly,
   onPointer,
+  getCursor,
   overrides,
   selection = NO_IDS,
   scene,
@@ -152,6 +154,7 @@ export function SceneView({
       camera={camera}
       onCamera={onCamera}
       onPointer={onPointer}
+      getCursor={getCursor}
       readOnly={readOnly}
       underlay={showBackground && bg && <BackgroundView background={bg} onImageError={onImageError} />}
     >

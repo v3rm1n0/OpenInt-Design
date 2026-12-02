@@ -219,3 +219,39 @@ describe("snapping toggle off", () => {
     expect(objects()[0]).toMatchObject({ x: 233, y: 227 })
   })
 })
+
+describe("cursor feedback and wall-flush placement", () => {
+  beforeEach(() => {
+    useProject.getState().load({ ...empty(), walls: [{ id: "w", a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, thickness: 20, color: "#999" }] })
+    tools = []
+  })
+
+  it("places furniture flush against the wall face", () => {
+    tap(objectTool("block"), { x: 200, y: 40 })
+    const o = objects()[0]
+    expect(o.y).toBeCloseTo(40) // face at 10 + half-height 30
+  })
+
+  it("shows resize / move / grab cursors", () => {
+    useProject.getState().addObject({ id: "o", kind: "block", x: 200, y: 200, w: 100, h: 60, rotation: 0, color: "#fff" })
+    useProject.getState().select(["o"])
+    const t = selectTool()
+    const hoverAt = (p: Vec2) => t.onPointer(ev("move", p), ctx())
+    hoverAt({ x: 250, y: 230 })
+    expect(t.cursor!(ctx())).toBe("nwse-resize")
+    hoverAt({ x: 200, y: 200 })
+    expect(t.cursor!(ctx())).toBe("move")
+    hoverAt({ x: 200, y: 154 - 32 })
+    expect(t.cursor!(ctx())).toBe("grab")
+    hoverAt({ x: 900, y: 900 })
+    expect(t.cursor!(ctx())).toBeUndefined()
+  })
+
+  it("shows grabbing while dragging an object", () => {
+    useProject.getState().addObject({ id: "o", kind: "block", x: 200, y: 200, w: 100, h: 60, rotation: 0, color: "#fff" })
+    const t = selectTool()
+    t.onPointer(ev("down", { x: 200, y: 200 }), ctx())
+    t.onPointer(ev("move", { x: 230, y: 200 }), ctx())
+    expect(t.cursor!(ctx())).toBe("grabbing")
+  })
+})

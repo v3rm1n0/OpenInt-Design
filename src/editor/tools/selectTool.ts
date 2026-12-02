@@ -1,5 +1,5 @@
 import { panBy } from "@/canvas/camera"
-import { HANDLE_HIT_PX, ROTATE_STEP, hitHandle, moveObject, resizeObject, rotateObject } from "@/canvas/objectGeometry"
+import { HANDLE_HIT_PX, ROTATE_STEP, hitHandle, moveObjectSnapped, resizeCursor, resizeObjectSnapped, rotateObject } from "@/canvas/objectGeometry"
 import { clampOpening, planEndpointMove, projectOnWall, snapPoint } from "@/model/geometry"
 import type { Obj, Opening, Vec2, Wall } from "@/model/types"
 import type { ToolHandler } from "../useTool"
@@ -36,22 +36,47 @@ interface Down {
 
 export function selectTool(): ToolHandler {
   let down: Down | null = null
+  let hover: Vec2 | null = null
   const NONE: Record<string, Partial<Obj>> = {}
 
   let cached: { d: Down; patch: Partial<Obj>; value: Record<string, Partial<Obj>> } | null = null
 
-  const compute = (d: Down, world: Vec2, snap: boolean): Partial<Obj> | undefined => {
+  const compute = (d: Down, world: Vec2, snap: boolean, walls: Wall[], threshold: number): Partial<Obj> | undefined => {
     const o = d.target
     if (!o) return undefined
     const grid = snap ? GRID : 0
-    if (d.mode === "move") return moveObject(o, { x: world.x - d.startWorld.x, y: world.y - d.startWorld.y }, grid)
-    if (d.mode === "resize") return resizeObject(o, world, grid)
+    const flushTo = snap ? walls : []
+    if (d.mode === "move") return moveObjectSnapped(o, { x: world.x - d.startWorld.x, y: world.y - d.startWorld.y }, flushTo, threshold, grid)
+    if (d.mode === "resize") return resizeObjectSnapped(o, world, flushTo, threshold, grid)
     return { rotation: rotateObject(o, world, snap ? ROTATE_STEP : 1) }
   }
 
   return {
     reset() {
       down = null
+    },
+    cursor(ctx) {
+      if (down) {
+        if (down.mode === "resize") return resizeCursor(down.target?.rotation ?? 0)
+        if (down.mode === "pan") return down.moved ? "grabbing" : undefined
+        if (down.mode === "move") return down.moved ? "grabbing" : "move"
+        return down.moved ? "grabbing" : "grab"
+      }
+      if (!hover) return undefined
+      const { project, camera } = ctx
+      const only = ctx.actions.selection.length === 1 ? ctx.actions.selection[0] : undefined
+      const selectedObj = project.objects.find((o) => o.id === only)
+      const handle = selectedObj && hitHandle(selectedObj, hover, camera.zoom)
+      if (selectedObj && handle) return handle === "resize" ? resizeCursor(selectedObj.rotation) : "grab"
+      const selectedWall = project.walls.find((w) => w.id === only)
+      if (selectedWall) {
+        const r = HANDLE_HIT_PX / 2 / camera.zoom
+        if (Math.min(Math.hypot(selectedWall.a.x - hover.x, selectedWall.a.y - hover.y), Math.hypot(selectedWall.b.x - hover.x, selectedWall.b.y - hover.y)) <= r) return "grab"
+      }
+      const hit = hitScene(project, hover, camera.zoom)
+      if (hit?.kind === "object") return "move"
+      if (hit?.kind === "opening" && hit.id === only) return "grab"
+      return hit ? "pointer" : undefined
     },
     isActive: () => !!down?.moved && down.mode !== "pan",
     showsDone: () => false,
@@ -64,6 +89,10 @@ export function selectTool(): ToolHandler {
     onPointer(e, ctx) {
       const { project } = ctx
       const zoom = ctx.camera.zoom
+      if (e.type === "move" && !down) {
+        hover = e.world
+        return
+      }
       if (e.type === "down") {
         const base = { id: e.pointerId, start: e.screen, startWorld: e.world, prev: e.screen, moved: false }
         const sel = ctx.actions.selection
@@ -143,7 +172,7 @@ export function selectTool(): ToolHandler {
           if (!clash && offset !== (d.scene?.openings?.find((x) => x.id === o.id)?.offset ?? o.offset)) {
             d.scene = { openings: project.openings.map((x) => (x.id === o.id ? { ...x, offset } : x)) }
           }
-        } else d.patch = compute(d, e.world, ctx.snap !== false)
+        } else d.patch = compute(d, e.world, ctx.snap !== false, project.walls, SNAP_PX / zoom)
         d.prev = e.screen
         return
       }
