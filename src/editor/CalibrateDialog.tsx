@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { ResponsiveDialog } from "@/components/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { Unit } from "@/model/types"
@@ -65,16 +66,16 @@ function Form({ unit, hasDrawing, scaleDrawingDefault, onConfirm, onCancel }: { 
       />
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {hasDrawing && (
-        <label className="flex min-h-11 items-center gap-3 text-sm">
-          <input type="checkbox" className="size-5" checked={scaleDrawing} onChange={(e) => setScaleDrawing(e.target.checked)} />
+        <Label className="min-h-11 gap-3 font-normal">
+          <Checkbox className="size-5" checked={scaleDrawing} onCheckedChange={setScaleDrawing} />
           Also scale the drawing
-        </label>
+        </Label>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <Button type="button" variant="outline" className="h-11" onClick={onCancel}>
+        <Button type="button" variant="outline" size="touch" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" className="h-11">
+        <Button type="submit" size="touch">
           Set scale
         </Button>
       </div>
