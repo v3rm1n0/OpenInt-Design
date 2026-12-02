@@ -97,10 +97,29 @@ describe("endpoint dragging", () => {
     expect(s().past.length).toBe(before)
     expect(h.scene?.()).toBeUndefined()
   })
+  it("does not snap to the far end of a connected wall that moves with it", () => {
+    s().addWall({ x: 400, y: 0 }, { x: 400, y: 15 })
+    s().select(["w1"])
+    drag(selectTool(), { x: 400, y: 0 }, { x: 408, y: 14 })
+    const [w1, w2] = s().project!.walls
+    expect(w1.b).toEqual({ x: 410, y: 10 })
+    expect(w2.a).toEqual({ x: 410, y: 10 })
+  })
+  it("keeps an overlapping resize from committing and shows no movement", () => {
+    s().addOpening(door("d1", 10, 90))
+    s().addOpening(door("d2", 250, 150))
+    s().select(["w1"])
+    const before = s().past.length
+    const h = selectTool()
+    drag(h, { x: 400, y: 0 }, { x: 200, y: 0 }, false)
+    expect(h.scene?.()).toBeUndefined()
+    h.onPointer(ev("up", { x: 200, y: 0 }), ctx())
+    expect(s().past.length).toBe(before)
+  })
   it("has a 44px hit area at the endpoint", () => {
     s().select(["w1"])
     const h = selectTool()
-    drag(h, { x: 415, y: 15 }, { x: 500, y: 0 })
+    drag(h, { x: 415, y: 15 }, { x: 515, y: 15 })
     expect(s().project!.walls[0].b).toEqual({ x: 500, y: 0 })
   })
 })

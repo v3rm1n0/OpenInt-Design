@@ -1,5 +1,5 @@
 import { create } from "zustand"
-import { clampOpening, isValidWall, planEndpointMove } from "@/model/geometry"
+import { clampOpening, isValidWall, openingsOverlap, planEndpointMove } from "@/model/geometry"
 import type { Background, Obj, Opening, Project, Unit, Vec2, Wall } from "@/model/types"
 import { pushCapped } from "./history"
 import { persistenceAvailable, saveProject } from "./library"
@@ -12,12 +12,14 @@ interface State {
   persistenceOk: boolean
 }
 
+export type MoveResult = "moved" | "unchanged" | "zero-length" | "overlap"
+
 interface Actions {
   load: (p: Project) => void
   addWall: (a: Vec2, b: Vec2) => string | undefined
   updateWall: (id: string, patch: Partial<Omit<Wall, "id">>) => void
-  moveWallEndpoint: (id: string, which: "a" | "b", to: Vec2) => void
-  setWallLength: (id: string, lengthCm: number) => void
+  moveWallEndpoint: (id: string, which: "a" | "b", to: Vec2) => MoveResult
+  setWallLength: (id: string, lengthCm: number) => MoveResult
   duplicateSelection: () => void
   setColor: (ids: string[], color: string) => void
   addOpening: (o: Opening) => string | undefined
@@ -63,6 +65,9 @@ function flushAutosave() {
 
 const DUPLICATE_OFFSET = 20
 
+const unchanged = <T extends object>(entity: T, patch: Partial<T>) =>
+  Object.entries(patch).every(([k, v]) => JSON.stringify(entity[k as keyof T]) === JSON.stringify(v))
+
 const reclamp = (p: Project, wallIds: Set<string>): Project => ({
   ...p,
   openings: p.openings.map((o) => {
@@ -106,16 +111,23 @@ export const useProject = create<State & Actions>()((set, get) => {
     },
     updateWall: (id, patch) => {
       const w = get().project?.walls.find((x) => x.id === id)
-      if (!w || !isValidWall(patch.a ?? w.a, patch.b ?? w.b)) return
+      if (!w || !isValidWall(patch.a ?? w.a, patch.b ?? w.b) || unchanged(w, patch)) return
+      const moves = !!(patch.a || patch.b)
+      if (moves) {
+        const next = { ...w, ...patch }
+        const clamped = get().project!.openings.filter((o) => o.wallId === id).map((o) => clampOpening(o, next))
+        if (openingsOverlap(clamped)) return
+      }
       commit((p) => {
         const next = { ...p, walls: patchIn(p.walls, id, patch) }
-        return patch.a || patch.b ? reclamp(next, new Set([id])) : next
+        return moves ? reclamp(next, new Set([id])) : next
       })
     },
     moveWallEndpoint: (id, which, to) => {
       const p0 = get().project
       const plan = p0 && planEndpointMove(p0, id, which, to)
-      if (!plan) return
+      if (!plan) return "unchanged"
+      if ("error" in plan) return plan.error
       const walls = new Map(plan.walls.map((w) => [w.id, w]))
       const openings = new Map(plan.openings.map((o) => [o.id, o]))
       commit((p) => ({
@@ -123,15 +135,16 @@ export const useProject = create<State & Actions>()((set, get) => {
         walls: p.walls.map((w) => walls.get(w.id) ?? w),
         openings: p.openings.map((o) => openings.get(o.id) ?? o),
       }))
+      return "moved"
     },
     setWallLength: (id, lengthCm) => {
       const w = get().project?.walls.find((x) => x.id === id)
-      if (!w || !Number.isFinite(lengthCm) || lengthCm < 1) return
+      if (!w || !Number.isFinite(lengthCm) || lengthCm < 1) return "unchanged"
       const dx = w.b.x - w.a.x
       const dy = w.b.y - w.a.y
       const len = Math.hypot(dx, dy)
-      if (len === 0 || Math.abs(len - lengthCm) < 1e-9) return
-      get().moveWallEndpoint(id, "b", { x: w.a.x + (dx / len) * lengthCm, y: w.a.y + (dy / len) * lengthCm })
+      if (len === 0 || Math.abs(len - lengthCm) < 1e-9) return "unchanged"
+      return get().moveWallEndpoint(id, "b", { x: w.a.x + (dx / len) * lengthCm, y: w.a.y + (dy / len) * lengthCm })
     },
     setColor: (ids, color) => {
       const p0 = get().project
@@ -161,12 +174,14 @@ export const useProject = create<State & Actions>()((set, get) => {
       return o.id
     },
     updateOpening: (id, patch) => {
-      if (!get().project?.openings.some((x) => x.id === id)) return
+      const x = get().project?.openings.find((o) => o.id === id)
+      if (!x || unchanged(x, patch)) return
       commit((p) => ({ ...p, openings: patchIn(p.openings, id, patch) }))
     },
     addObject: (o) => commit((p) => ({ ...p, objects: [...p.objects, o] })),
     updateObject: (id, patch) => {
-      if (!get().project?.objects.some((x) => x.id === id)) return
+      const x = get().project?.objects.find((o) => o.id === id)
+      if (!x || unchanged(x, patch)) return
       commit((p) => ({ ...p, objects: patchIn(p.objects, id, patch) }))
     },
     remove: (ids) => {

@@ -66,17 +66,31 @@ export function clampOpening(o: Opening, w: Wall): Opening {
   return { ...o, width, offset };
 }
 
+const OVERLAP_TOLERANCE = 1;
+
+export function openingsOverlap(openings: Opening[]): boolean {
+  const sorted = [...openings].sort((p, q) => p.wallId.localeCompare(q.wallId) || p.offset - q.offset);
+  return sorted.some((o, i) => {
+    const n = sorted[i + 1];
+    return !!n && n.wallId === o.wallId && o.offset + o.width - n.offset > OVERLAP_TOLERANCE;
+  });
+}
+
+export type EndpointPlan = { walls: Wall[]; openings: Opening[] };
+export type EndpointMoveError = { error: "zero-length" | "overlap" };
+
 /**
  * Moving one endpoint drags every other wall endpoint within NODE_TOLERANCE of
  * the old point. Returns the resulting walls and re-clamped openings (only the
- * changed ones), or null if nothing moves or any wall would become zero-length.
+ * changed ones), null if nothing moves, or an error if any wall would become
+ * zero-length or re-clamping would make openings overlap.
  */
 export function planEndpointMove(
   p: Pick<Project, "walls" | "openings">,
   wallId: string,
   which: "a" | "b",
   to: Vec2,
-): { walls: Wall[]; openings: Opening[] } | null {
+): EndpointPlan | EndpointMoveError | null {
   const target = p.walls.find((w) => w.id === wallId);
   if (!target || !Number.isFinite(to.x) || !Number.isFinite(to.y)) return null;
   const old = target[which];
@@ -89,17 +103,20 @@ export function planEndpointMove(
     const moveB = isTarget ? which === "b" : near(w.b);
     if (!moveA && !moveB) continue;
     const next = { ...w, a: moveA ? to : w.a, b: moveB ? to : w.b };
-    if (!isValidWall(next.a, next.b)) return null;
+    if (!isValidWall(next.a, next.b)) return { error: "zero-length" };
     walls.push(next);
   }
   const byId = new Map(walls.map((w) => [w.id, w]));
   const openings: Opening[] = [];
+  const affected: Opening[] = [];
   for (const o of p.openings) {
     const w = byId.get(o.wallId);
     if (!w) continue;
     const c = clampOpening(o, w);
+    affected.push(c);
     if (c.offset !== o.offset || c.width !== o.width) openings.push(c);
   }
+  if (openingsOverlap(affected)) return { error: "overlap" };
   return { walls, openings };
 }
 

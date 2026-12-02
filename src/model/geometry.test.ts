@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clampOpening,
+  planEndpointMove,
   findRooms,
   isValidWall,
   projectOnWall,
@@ -126,5 +127,18 @@ describe("findRooms", () => {
     const rooms = findRooms(split);
     expect(rooms).toHaveLength(2);
     expect(rooms.map((r) => r.area).sort()).toEqual([60000, 60000]);
+  });
+});
+
+describe("planEndpointMove", () => {
+  const w = [wall("w1", 0, 0, 100, 0)];
+  it("rejects sub-1cm results and reports overlap", () => {
+    expect(planEndpointMove({ walls: w, openings: [] }, "w1", "b", { x: 0.5, y: 0 })).toEqual({ error: "zero-length" });
+    const ops = [
+      { id: "a", wallId: "w1", offset: 0, width: 40, kind: "door", color: "#fff" },
+      { id: "b", wallId: "w1", offset: 60, width: 40, kind: "door", color: "#fff" },
+    ] as Opening[];
+    expect(planEndpointMove({ walls: w, openings: ops }, "w1", "b", { x: 70, y: 0 })).toEqual({ error: "overlap" });
+    expect(planEndpointMove({ walls: w, openings: ops }, "w1", "b", { x: 100, y: 0 })).toBeNull();
   });
 });

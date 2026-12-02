@@ -9,6 +9,7 @@ import { TAP_SLOP_PX } from "./tapGesture"
 const GRID = 10
 const SNAP_PX = 12
 const OVERLAP_CM = 1
+const CONNECT_CM = 1
 export const WALL_HANDLE_HIT_PX = 44
 
 type Scene = { walls?: Wall[]; openings?: Opening[] }
@@ -27,6 +28,8 @@ interface Down {
   opening?: Opening
   grab?: number
   to?: Vec2
+  /** Vector from the pointer to the grabbed endpoint, so the endpoint does not jump on the first move. */
+  grabVec?: Vec2
   moved: boolean
   patch?: Partial<Obj>
   scene?: Scene
@@ -77,7 +80,9 @@ export function selectTool(): ToolHandler {
           const da = Math.hypot(selectedWall.a.x - e.world.x, selectedWall.a.y - e.world.y)
           const db = Math.hypot(selectedWall.b.x - e.world.x, selectedWall.b.y - e.world.y)
           if (Math.min(da, db) <= r) {
-            down = { ...base, mode: "endpoint", wall: selectedWall, which: da <= db ? "a" : "b" }
+            const which = da <= db ? "a" : "b"
+            const end = selectedWall[which]
+            down = { ...base, mode: "endpoint", wall: selectedWall, which, grabVec: { x: end.x - e.world.x, y: end.y - e.world.y } }
             return true
           }
         }
@@ -101,18 +106,26 @@ export function selectTool(): ToolHandler {
         if (d.mode === "pan") ctx.setCamera(panBy(ctx.camera, e.screen.x - d.prev.x, e.screen.y - d.prev.y))
         else if (d.mode === "endpoint") {
           const wall = d.wall!
-          const plan0 = project.walls.filter((w) => w.id !== wall.id)
-          const to = snapPoint(e.world, { grid: GRID, walls: plan0, threshold: SNAP_PX / zoom })
+          const old = wall[d.which!]
+          const moving = new Set([wall.id])
+          for (const w of project.walls) {
+            if (Math.hypot(w.a.x - old.x, w.a.y - old.y) <= CONNECT_CM || Math.hypot(w.b.x - old.x, w.b.y - old.y) <= CONNECT_CM) moving.add(w.id)
+          }
+          const pointer = { x: e.world.x + d.grabVec!.x, y: e.world.y + d.grabVec!.y }
+          const to = snapPoint(pointer, { grid: GRID, walls: project.walls.filter((w) => !moving.has(w.id)), threshold: SNAP_PX / zoom })
           const plan = planEndpointMove(project, wall.id, d.which!, to)
-          d.to = plan ? to : undefined
-          if (plan) {
+          if (plan && !("error" in plan)) {
+            d.to = to
             const w = new Map(plan.walls.map((x) => [x.id, x]))
             const o = new Map(plan.openings.map((x) => [x.id, x]))
             d.scene = {
               walls: project.walls.map((x) => w.get(x.id) ?? x),
               openings: project.openings.map((x) => o.get(x.id) ?? x),
             }
-          } else d.scene = undefined
+          } else {
+            d.to = undefined
+            d.scene = undefined
+          }
         } else if (d.mode === "slide") {
           const o = d.opening!
           const w = d.wall!
