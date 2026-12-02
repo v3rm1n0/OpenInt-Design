@@ -10,7 +10,7 @@ import { fitBounds, recenterOnResize, type Camera } from "@/canvas/camera"
 import { NotFound } from "@/pages/ProjectPlaceholder"
 import { cn } from "@/lib/utils"
 import type { Unit } from "@/model/types"
-import { applyCalibration } from "@/model/calibration"
+import { applyCalibration, calibrationFactor } from "@/model/calibration"
 import { StorageWarning } from "@/components/StorageWarning"
 import { loadProject, persistenceAvailable } from "@/store/library"
 import { flushAutosave, useProject } from "@/store/projectStore"
@@ -166,9 +166,12 @@ function EditorBody({ id }: { id: string }) {
     if (tool === "moveBg" && !planOpen && window.matchMedia?.("(max-width: 767px)").matches) changeTool("select")
   }, [tool, planOpen, changeTool])
 
-  const confirmCalibration = (cm: number) => {
+  const confirmCalibration = (cm: number, scaleDrawing: boolean) => {
     const bg = useProject.getState().project?.background
-    if (bg && pending) useProject.getState().setBackground(applyCalibration(bg, pending.p1, pending.p2, cm))
+    if (bg && pending) {
+      const next = applyCalibration(bg, pending.p1, pending.p2, cm)
+      useProject.getState().applyCalibration(next, scaleDrawing ? { p1: pending.p1, factor: calibrationFactor(bg, next) } : undefined)
+    }
     handlers.calibrate?.reset?.()
     setPending(null)
     setHint(null)
@@ -369,13 +372,12 @@ function EditorBody({ id }: { id: string }) {
           }}
           onReplaced={() => {
             fitPending.current = true
-            if (useProject.getState().project?.background?.locked) return
             setHint("Image replaced — set the scale again")
             changeTool("calibrate")
           }}
         />
         <Toolbar tool={tool} onTool={changeTool} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} canDelete={selection.length > 0} onDelete={deleteSelection} planOpen={planOpen} onPlan={() => useEditorUi.getState().setPlanOpen(!planOpen)} />
-        <CalibrateDialog open={pending !== null} unit={project.unit} onConfirm={confirmCalibration} onCancel={cancelCalibration} />
+        <CalibrateDialog open={pending !== null} unit={project.unit} hasDrawing={project.walls.length + project.objects.length + project.openings.length > 0} onConfirm={confirmCalibration} onCancel={cancelCalibration} />
       </div>
     </div>
   )

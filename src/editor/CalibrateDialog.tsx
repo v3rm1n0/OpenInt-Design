@@ -12,32 +12,35 @@ const EXAMPLE: Record<Unit, string> = { cm: "250", m: "2.5", "ft-in": "8'2\"" }
 export function CalibrateDialog({
   open,
   unit,
+  hasDrawing = false,
   onConfirm,
   onCancel,
 }: {
   open: boolean
   unit: Unit
-  onConfirm: (cm: number) => void
+  hasDrawing?: boolean
+  onConfirm: (cm: number, scaleDrawing: boolean) => void
   onCancel: () => void
 }) {
   return (
     <ResponsiveDialog open={open} onOpenChange={(o) => !o && onCancel()} title="Set the scale" description="What is the real distance between these points?">
-      {open && <Form unit={unit} onConfirm={onConfirm} onCancel={onCancel} />}
+      {open && <Form unit={unit} hasDrawing={hasDrawing} onConfirm={onConfirm} onCancel={onCancel} />}
     </ResponsiveDialog>
   )
 }
 
 // Mounted only while open so the typed value and error reset each time.
-function Form({ unit, onConfirm, onCancel }: { unit: Unit; onConfirm: (cm: number) => void; onCancel: () => void }) {
+function Form({ unit, hasDrawing, onConfirm, onCancel }: { unit: Unit; hasDrawing: boolean; onConfirm: (cm: number, scaleDrawing: boolean) => void; onCancel: () => void }) {
   const [text, setText] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [scaleDrawing, setScaleDrawing] = useState(true)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const cm = parseLength(text, unit)
     if (cm === null || !Number.isFinite(cm) || cm <= 0) return setError(`Enter a positive length, e.g. ${EXAMPLE[unit]}`)
     if (cm > MAX_CM) return setError("Value is too large")
-    onConfirm(cm)
+    onConfirm(cm, hasDrawing && scaleDrawing)
   }
 
   return (
@@ -58,6 +61,12 @@ function Form({ unit, onConfirm, onCancel }: { unit: Unit; onConfirm: (cm: numbe
         }}
       />
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {hasDrawing && (
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input type="checkbox" className="size-5" checked={scaleDrawing} onChange={(e) => setScaleDrawing(e.target.checked)} />
+          Also scale the drawing
+        </label>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" variant="outline" className="h-11" onClick={onCancel}>
           Cancel

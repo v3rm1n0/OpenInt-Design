@@ -71,7 +71,8 @@ export function BackgroundPanel({ background: bg, tool, onTool, onReplaced }: { 
     if ("error" in out) return setError(out.error)
     const current = useProject.getState().project?.background ?? bg
     // The stored image shrank by `factor`, so the same world size needs proportionally fewer cm per pixel.
-    setBackground({ ...current, image: out.dataUrl, pxPerCm: current.pxPerCm * out.factor })
+    // A new image invalidates the old lock: unlock so the scale can be set again.
+    setBackground({ ...current, image: out.dataUrl, pxPerCm: current.pxPerCm * out.factor, locked: false })
     setError(null)
     onReplaced?.()
   }

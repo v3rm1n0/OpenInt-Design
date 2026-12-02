@@ -113,4 +113,58 @@ describe("Editor", () => {
     expect(sessionStorage.getItem("editor.snap")).toBe("0")
     useEditorUi.getState().setSnap(true)
   })
+
+  it("scales the drawing with the plan when calibrating, as a single undo step", async () => {
+    const { useProject } = await import("@/store/projectStore")
+    const p = createProject("Cal", "plan", "data:image/png;base64,AAAA")
+    p.unit = "cm"
+    p.walls.push({ id: "w1", a: { x: 50, y: 0 }, b: { x: 150, y: 100 }, thickness: 10, color: "#999" })
+    await saveProject(p)
+    const { container } = render(<Editor id={p.id} />)
+    await userEvent.click(await screen.findByRole("button", { name: /Calibrate scale/ }))
+    const svg = container.querySelector("svg.select-none")!
+    const tap = (x: number, y: number) => {
+      const o = { pointerId: 1, clientX: x, clientY: y, pointerType: "touch", button: 0 }
+      fireEvent.pointerDown(svg, o)
+      fireEvent.pointerUp(svg, o)
+    }
+    tap(400, 300)
+    tap(460, 300)
+    const checkbox = await screen.findByRole("checkbox", { name: "Also scale the drawing" })
+    expect(checkbox).toBeChecked()
+    await userEvent.type(screen.getByLabelText(/Real distance/), "200")
+    await userEvent.click(screen.getByRole("button", { name: "Set scale" }))
+    const after = useProject.getState().project!
+    expect(after.background!.pxPerCm).toBeCloseTo(0.5)
+    expect(after.walls[0].a.x).toBeCloseTo(100)
+    expect(after.walls[0].b.x).toBeCloseTo(300)
+    expect(after.walls[0].b.y).toBeCloseTo(200)
+    expect(useProject.getState().past).toHaveLength(1)
+    useProject.getState().undo()
+    expect(useProject.getState().project!.walls[0].b).toEqual({ x: 150, y: 100 })
+    expect(useProject.getState().project!.background!.pxPerCm).toBe(1)
+  })
+
+  it("offers no drawing checkbox on an empty plan and can skip scaling", async () => {
+    const { useProject } = await import("@/store/projectStore")
+    const p = createProject("Cal2", "plan", "data:image/png;base64,AAAA")
+    p.unit = "cm"
+    p.walls.push({ id: "w1", a: { x: 50, y: 0 }, b: { x: 150, y: 100 }, thickness: 10, color: "#999" })
+    await saveProject(p)
+    const { container } = render(<Editor id={p.id} />)
+    await userEvent.click(await screen.findByRole("button", { name: /Calibrate scale/ }))
+    const svg = container.querySelector("svg.select-none")!
+    const tap = (x: number, y: number) => {
+      const o = { pointerId: 1, clientX: x, clientY: y, pointerType: "touch", button: 0 }
+      fireEvent.pointerDown(svg, o)
+      fireEvent.pointerUp(svg, o)
+    }
+    tap(400, 300)
+    tap(460, 300)
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Also scale the drawing" }))
+    await userEvent.type(screen.getByLabelText(/Real distance/), "200")
+    await userEvent.click(screen.getByRole("button", { name: "Set scale" }))
+    expect(useProject.getState().project!.walls[0].b).toEqual({ x: 150, y: 100 })
+    expect(useProject.getState().project!.background!.pxPerCm).toBeCloseTo(0.5)
+  })
 })

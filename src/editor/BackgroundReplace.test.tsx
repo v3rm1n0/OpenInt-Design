@@ -57,4 +57,16 @@ describe("Replace image", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("isn't an image")
     expect(useProject.getState().project!.background).toBeUndefined()
   })
+
+  it("unlocks a locked plan when its image is replaced so the scale can be set again", async () => {
+    const p = createProject("Locked", "plan", "data:image/png;base64,AAAA")
+    p.background!.pxPerCm = 3
+    p.background!.locked = true
+    await saveProject(p)
+    render(<Editor id={p.id} />)
+    await screen.findByRole("button", { name: "Wall" })
+    await userEvent.upload(screen.getByLabelText("Replacement plan image"), new File(["x"], "n.png", { type: "image/png" }))
+    expect(await screen.findByText("Image replaced — set the scale again")).toBeInTheDocument()
+    expect(useProject.getState().project!.background!.locked).toBe(false)
+  })
 })

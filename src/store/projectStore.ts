@@ -1,5 +1,6 @@
 import { create } from "zustand"
 import { clampOpening, isValidWall, openingsOverlap, planEndpointMove } from "@/model/geometry"
+import { scaleProjectAbout } from "@/model/calibration"
 import type { Background, Obj, Opening, Project, Unit, Vec2, Wall } from "@/model/types"
 import { pushCapped } from "./history"
 import { persistenceAvailable, saveProject } from "./library"
@@ -29,6 +30,8 @@ interface Actions {
   updateObject: (id: string, patch: Partial<Omit<Obj, "id">>) => void
   remove: (ids: string[]) => void
   setBackground: (bg: Background | undefined) => void
+  /** Sets the calibrated background and, when `scale` is given, rescales the drawing with it as one undo step. */
+  applyCalibration: (bg: Background, scale?: { p1: Vec2; factor: number }) => void
   rename: (name: string) => void
   setUnit: (unit: Unit) => void
   undo: () => void
@@ -223,6 +226,8 @@ export const useProject = create<State & Actions>()((set, get) => {
       set((s) => ({ selection: s.selection.filter((id) => !gone.has(id)) }))
     },
     setBackground: (background) => commit((p) => ({ ...p, background })),
+    applyCalibration: (background, scale) =>
+      commit((p) => ({ ...(scale && scale.factor !== 1 ? scaleProjectAbout(p, scale.p1, scale.factor) : p), background })),
     rename: (name) => commit((p) => ({ ...p, name })),
     setUnit: (unit) => commit((p) => ({ ...p, unit })),
 

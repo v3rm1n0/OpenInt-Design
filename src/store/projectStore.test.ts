@@ -211,4 +211,35 @@ describe("projectStore", () => {
     expect(persist).toHaveBeenCalledTimes(1)
     vi.unstubAllGlobals()
   })
+
+  it("applyCalibration rescales background and drawing in one undo step", () => {
+    const before = {
+      ...empty(),
+      id: "cal",
+      background: { image: "data:image/png;base64,AAAA", pxPerCm: 2, x: -20, y: 10, opacity: 0.5, locked: false },
+      walls: [{ id: "w", a: { x: 140, y: 50 }, b: { x: 300, y: 130 }, thickness: 10, color: "#999" }],
+      openings: [{ id: "o", wallId: "w", offset: 20, width: 30, kind: "door" as const, color: "#444" }],
+      objects: [{ id: "b", kind: "block" as const, x: 220, y: 90, w: 40, h: 20, rotation: 0, color: "#c80" }],
+    }
+    s().load(before)
+    const bg = { ...before.background, pxPerCm: 0.8, x: -200, y: -50 }
+    s().applyCalibration(bg, { p1: { x: 100, y: 50 }, factor: 2.5 })
+    const p = s().project!
+    expect(p.background).toEqual(bg)
+    expect(p.walls[0].b).toEqual({ x: 600, y: 250 })
+    expect(p.openings[0]).toMatchObject({ offset: 50, width: 75 })
+    expect(p.objects[0]).toMatchObject({ x: 400, y: 150, w: 100, h: 50 })
+    expect(s().past).toHaveLength(1)
+    s().undo()
+    expect(s().project).toEqual(before)
+    s().redo()
+    expect(s().project!.walls[0].b).toEqual({ x: 600, y: 250 })
+  })
+
+  it("applyCalibration without a scale only changes the background", () => {
+    s().load({ ...empty(), id: "cal2", walls: [{ id: "w", a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, thickness: 10, color: "#999" }] })
+    s().applyCalibration({ image: "data:image/png;base64,AAAA", pxPerCm: 3, x: 0, y: 0, opacity: 1, locked: false })
+    expect(s().project!.walls[0].b).toEqual({ x: 100, y: 0 })
+    expect(s().project!.background!.pxPerCm).toBe(3)
+  })
 })
