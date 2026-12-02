@@ -58,8 +58,11 @@ export function Home() {
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-      <header className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Projects</h1>
+      <header className="flex min-h-11 items-center justify-between gap-2">
+        <h1 className="text-lg font-semibold tracking-tight">OpenInt Design</h1>
+      </header>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold">Projects</h2>
         <div className="flex gap-2">
           <Button variant="outline" className="h-11" onClick={() => setDialog({ kind: "import" })}>
             <UploadIcon /> Import
@@ -68,7 +71,7 @@ export function Home() {
             <PlusIcon /> New project
           </Button>
         </div>
-      </header>
+      </div>
 
       {storageProblem && <StorageWarning />}
 

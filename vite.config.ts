@@ -38,8 +38,8 @@ export default defineConfig({
       registerType: "prompt",
       includeAssets: ["icons/icon.svg", "icons/apple-touch-icon.png"],
       manifest: {
-        name: "Openint Design",
-        short_name: "Openint",
+        name: "OpenInt Design",
+        short_name: "OpenInt",
         description: "Sketch floor plans and place furniture, entirely on your device.",
         display: "standalone",
         start_url: "./",

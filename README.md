@@ -1,6 +1,6 @@
-# Openint Design
+# OpenInt Design
 
-A mobile-first web app for sketching floor plans and laying out furniture. Draw walls, add doors and windows, place blocks and labels, set dimensions and colours, and walk through the result in a presentation view. It runs entirely in the browser and can be installed as a PWA.
+OpenInt Design is a mobile-first web app for sketching floor plans and laying out furniture. Draw walls, add doors and windows, place blocks and labels, set dimensions and colours, and walk through the result in a presentation view. It runs entirely in the browser and can be installed as a PWA.
 
 ## Features
 
