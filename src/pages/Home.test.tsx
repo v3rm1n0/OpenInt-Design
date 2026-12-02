@@ -117,7 +117,7 @@ describe("Home", () => {
     await user.click(screen.getByRole("button", { name: /new project/i }))
     await user.type(await screen.findByLabelText("Name"), "Volatile")
     await user.click(screen.getByRole("button", { name: "Create" }))
-    expect(await screen.findByText(/Editor placeholder: Volatile/)).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Volatile" })).toBeInTheDocument()
   })
 
   it("sanitises path characters in the export file name", async () => {

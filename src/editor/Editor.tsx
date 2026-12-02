@@ -1,0 +1,187 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react"
+import { ArrowLeft, Check, Play, Ruler } from "lucide-react"
+import { DimensionLabel } from "@/canvas/DimensionLabel"
+import { WallView } from "@/canvas/WallView"
+import { Viewport, type ViewportPointerEvent } from "@/canvas/Viewport"
+import type { Camera } from "@/canvas/camera"
+import { NotFound } from "@/pages/ProjectPlaceholder"
+import { cn } from "@/lib/utils"
+import type { Unit } from "@/model/types"
+import { loadProject } from "@/store/library"
+import { useProject } from "@/store/projectStore"
+import { Toolbar } from "./Toolbar"
+import { wallTool } from "./tools/wallTool"
+import { noopTool, type Tool, type ToolCtx, type ToolHandler } from "./useTool"
+
+const UNITS: Unit[] = ["cm", "m", "ft-in"]
+const VISIBLE_CM = 1000
+
+type Load = "loading" | "missing" | "ready"
+
+function initialCamera(w: number, h: number): Camera {
+  const zoom = Math.min(w, h) / VISIBLE_CM
+  return { zoom, x: -w / 2 / zoom, y: -h / 2 / zoom }
+}
+
+export function Editor({ id }: { id: string }) {
+  const [status, setStatus] = useState<Load>("loading")
+
+  useEffect(() => {
+    let cancelled = false
+    setStatus("loading")
+    loadProject(id)
+      .then((p) => {
+        if (cancelled) return
+        if (p) useProject.getState().load(p)
+        setStatus(p ? "ready" : "missing")
+      })
+      .catch(() => !cancelled && setStatus("missing"))
+    return () => {
+      cancelled = true
+    }
+  }, [id])
+
+  if (status === "loading") return <main className="p-4">Loading…</main>
+  if (status === "missing") return <NotFound />
+  return <EditorBody id={id} />
+}
+
+function EditorBody({ id }: { id: string }) {
+  const project = useProject((s) => s.project)
+  const canUndo = useProject((s) => s.past.length > 0)
+  const canRedo = useProject((s) => s.future.length > 0)
+  const [tool, setTool] = useState<Tool>("select")
+  const [showDims, setShowDims] = useState(true)
+  const [camera, setCameraState] = useState<Camera | null>(null)
+  const camRef = useRef<Camera | null>(null)
+  const area = useRef<HTMLDivElement>(null)
+  const [, bump] = useReducer((n: number) => n + 1, 0)
+
+  const handlers = useMemo<Partial<Record<Tool, ToolHandler>>>(() => ({ select: noopTool(), wall: wallTool() }), [])
+  const handler = handlers[tool] ?? handlers.select!
+
+  const setCamera = useCallback((c: Camera) => {
+    camRef.current = c
+    setCameraState(c)
+  }, [])
+
+  useLayoutEffect(() => {
+    const r = area.current?.getBoundingClientRect()
+    setCamera(initialCamera(r?.width || 800, r?.height || 600))
+  }, [setCamera])
+
+  const changeTool = useCallback(
+    (t: Tool) => {
+      Object.values(handlers).forEach((h) => h?.reset?.())
+      setTool(t)
+    },
+    [handlers],
+  )
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        handler.reset?.()
+        bump()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [handler])
+
+  const makeCtx = (): ToolCtx => ({
+    project: useProject.getState().project!,
+    camera: camRef.current!,
+    actions: useProject.getState(),
+    setTool: changeTool,
+    setCamera,
+  })
+
+  const onPointer = (e: ViewportPointerEvent) => {
+    const res = handler.onPointer(e, makeCtx())
+    bump()
+    return res
+  }
+
+  if (!project || project.id !== id) return null
+
+  const { setUnit, undo, redo } = useProject.getState()
+
+  return (
+    <div className="fixed inset-0 flex flex-col bg-background text-foreground">
+      <header className="flex min-h-12 shrink-0 items-center gap-1 border-b px-2">
+        <a href="#/" aria-label="Back to projects" className="flex size-11 items-center justify-center rounded-lg hover:bg-muted">
+          <ArrowLeft className="size-5" />
+        </a>
+        <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{project.name}</h1>
+        <div role="group" aria-label="Units" className="flex rounded-lg border p-0.5">
+          {UNITS.map((u) => (
+            <button
+              key={u}
+              type="button"
+              aria-pressed={project.unit === u}
+              onClick={() => setUnit(u)}
+              className={cn(
+                "min-h-9 min-w-9 rounded-md px-1.5 text-xs font-medium",
+                project.unit === u && "bg-primary text-primary-foreground",
+              )}
+            >
+              {u}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          aria-label="Toggle dimensions"
+          aria-pressed={showDims}
+          onClick={() => setShowDims((v) => !v)}
+          className={cn("flex size-11 items-center justify-center rounded-lg hover:bg-muted", showDims && "bg-muted")}
+        >
+          <Ruler className="size-5" />
+        </button>
+        <a
+          href={`#/p/${encodeURIComponent(id)}/present`}
+          className="flex min-h-11 items-center gap-1 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground"
+        >
+          <Play className="size-4" />
+          Present
+        </a>
+      </header>
+      <div className="relative flex min-h-0 flex-1 flex-col-reverse md:flex-row">
+        <Toolbar tool={tool} onTool={changeTool} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} />
+        <div ref={area} className="relative min-h-0 min-w-0 flex-1">
+          {camera && (
+          <Viewport camera={camera} onCamera={setCamera} onPointer={onPointer}>
+            <WallView walls={project.walls} />
+            {showDims &&
+              project.walls.map((w) => (
+                <DimensionLabel
+                  key={w.id}
+                  a={w.a}
+                  b={w.b}
+                  unit={project.unit}
+                  zoom={camera.zoom}
+                  offsetCm={w.thickness / 2}
+                />
+              ))}
+            {handler.preview?.(makeCtx())}
+          </Viewport>
+          )}
+          {handler.isActive?.() && (
+            <button
+              type="button"
+              onClick={() => {
+                handler.reset?.()
+                bump()
+              }}
+              className="absolute top-3 right-3 flex min-h-11 items-center gap-1 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow"
+            >
+              <Check className="size-4" />
+              Done
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

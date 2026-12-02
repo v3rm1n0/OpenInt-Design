@@ -1,3 +1,4 @@
+import { Editor } from "@/editor/Editor"
 import { NotFound, ProjectPlaceholder } from "@/pages/ProjectPlaceholder"
 import { Home } from "@/pages/Home"
 import { useRoute } from "@/router"
@@ -8,7 +9,7 @@ export default function App() {
     case "home":
       return <Home />
     case "edit":
-      return <ProjectPlaceholder key={route.id} id={route.id} label="Editor" />
+      return <Editor key={route.id} id={route.id} />
     case "present":
       return <ProjectPlaceholder key={route.id} id={route.id} label="Presenter" />
     default:
