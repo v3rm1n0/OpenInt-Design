@@ -1,5 +1,7 @@
 import { AppWindow, Circle, Image as ImageIcon, DoorOpen, MousePointer2, MoveHorizontal, PenLine, Redo2, Square, Tag, Trash2, Undo2, type LucideIcon } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
+import { Toggle } from "@/components/ui/toggle"
 import type { Tool } from "./useTool"
 
 export const TOOL_BUTTONS: { tool: Tool; label: string; icon: LucideIcon }[] = [
@@ -12,9 +14,6 @@ export const TOOL_BUTTONS: { tool: Tool; label: string; icon: LucideIcon }[] = [
   { tool: "circle", label: "Circle", icon: Circle },
   { tool: "label", label: "Label", icon: Tag },
 ]
-
-const btn =
-  "flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-[11px] font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-40"
 
 export function Toolbar({
   tool,
@@ -46,37 +45,30 @@ export function Toolbar({
     >
       <div data-testid="tool-scroll" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto md:contents">
         {TOOL_BUTTONS.map(({ tool: t, label, icon: Icon }) => (
-          <button
-            key={t}
-            type="button"
-            aria-label={label}
-            aria-pressed={tool === t}
-            onClick={() => onTool(t)}
-            className={cn(btn, tool === t && "bg-primary text-primary-foreground hover:bg-primary/90")}
-          >
-            <Icon className="size-5" />
+          <Toggle key={t} size="tool" aria-label={label} pressed={tool === t} onPressedChange={() => onTool(t)} className="shrink-0">
+            <Icon />
             {label}
-          </button>
+          </Toggle>
         ))}
-        <button type="button" aria-label="Plan" aria-pressed={planOpen} onClick={onPlan} className={cn(btn, "md:hidden", planOpen && "bg-muted")}>
-          <ImageIcon className="size-5" />
+        <Toggle size="tool" aria-label="Plan" pressed={planOpen} onPressedChange={onPlan} className="shrink-0 md:hidden">
+          <ImageIcon />
           Plan
-        </button>
+        </Toggle>
       </div>
-      <div className="h-6 w-px shrink-0 bg-border md:my-1 md:h-px md:w-6" aria-hidden />
+      <Separator orientation="vertical" className="h-8 data-vertical:self-center md:my-1 md:data-vertical:h-px md:data-vertical:w-6" />
       <div role="group" aria-label="Actions" className="flex shrink-0 items-center gap-1 md:flex-col">
-        <button type="button" aria-label="Undo" disabled={!canUndo} onClick={onUndo} className={btn}>
-          <Undo2 className="size-5" />
+        <Button variant="ghost" size="tool" aria-label="Undo" disabled={!canUndo} onClick={onUndo}>
+          <Undo2 />
           Undo
-        </button>
-        <button type="button" aria-label="Redo" disabled={!canRedo} onClick={onRedo} className={btn}>
-          <Redo2 className="size-5" />
+        </Button>
+        <Button variant="ghost" size="tool" aria-label="Redo" disabled={!canRedo} onClick={onRedo}>
+          <Redo2 />
           Redo
-        </button>
-        <button type="button" aria-label="Delete" disabled={!canDelete} onClick={onDelete} className={btn}>
-          <Trash2 className="size-5" />
+        </Button>
+        <Button variant="ghost" size="tool" aria-label="Delete" disabled={!canDelete} onClick={onDelete}>
+          <Trash2 />
           Delete
-        </button>
+        </Button>
       </div>
     </nav>
   )
