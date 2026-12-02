@@ -32,11 +32,11 @@ function Actions({ duplicate = true }: { duplicate?: boolean }) {
   return (
     <div className="flex gap-2 pt-2">
       {duplicate && (
-        <Button type="button" variant="outline" className="h-11 flex-1" onClick={() => duplicateSelection()}>
+        <Button type="button" variant="outline" size="touch" className="flex-1" onClick={() => duplicateSelection()}>
           <Copy /> Duplicate
         </Button>
       )}
-      <Button type="button" variant="destructive" aria-label="Delete selection" className="h-11 flex-1" onClick={() => remove(useProject.getState().selection)}>
+      <Button type="button" variant="destructive" aria-label="Delete selection" size="touch" className="flex-1" onClick={() => remove(useProject.getState().selection)}>
         <Trash2 /> Delete
       </Button>
     </div>
@@ -92,10 +92,12 @@ function OpeningPanel({ opening: o, project }: { opening: Opening; project: Proj
           if (!kind || kind === o.kind) return
           updateOpening(o.id, kind === "window" && o.sillHeight === undefined ? { kind, sillHeight: DEFAULT_SILL_CM } : { kind })
         }}
+        variant="outline"
+        size="touch"
         className="w-full"
       >
         {OPENING_KINDS.map((k) => (
-          <ToggleGroupItem key={k} value={k} variant="outline" className="h-11 flex-1">
+          <ToggleGroupItem key={k} value={k} className="flex-1">
             {cap(k)}
           </ToggleGroupItem>
         ))}
@@ -224,16 +226,17 @@ export function Inspector({
         hasSelection || showPlanMobile ? "flex" : "hidden md:flex",
       )}
     >
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="touch"
         aria-expanded={expanded}
         aria-label={expanded ? "Collapse inspector" : "Expand inspector"}
         onClick={() => setExpanded((v) => !v)}
-        className="flex min-h-11 w-full shrink-0 items-center gap-2 px-3 text-left text-sm font-medium md:pointer-events-none"
+        className="w-full shrink-0 justify-start rounded-none px-3 text-left aria-expanded:bg-transparent md:pointer-events-none"
       >
         <span className="min-w-0 flex-1 truncate">{title}</span>
-        <ChevronUp className={cn("size-5 shrink-0 transition-transform md:hidden", expanded && "rotate-180")} />
-      </button>
+        <ChevronUp className={cn("transition-transform md:hidden", expanded && "rotate-180")} />
+      </Button>
       <div
         className={cn(
           "flex-col gap-3 overflow-y-auto px-3 pb-3",

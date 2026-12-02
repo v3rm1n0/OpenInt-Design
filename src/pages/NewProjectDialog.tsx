@@ -109,7 +109,7 @@ function NewProjectForm({ onOpenChange }: Pick<Props, "onOpenChange">) {
           </>
         )}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" className="h-11" disabled={!canSubmit}>
+        <Button type="submit" size="touch" disabled={!canSubmit}>
           Create
         </Button>
       </form>

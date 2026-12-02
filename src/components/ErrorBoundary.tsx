@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react"
+import { Button, buttonVariants } from "@/components/ui/button"
 
 interface State {
   error: Error | null
@@ -38,13 +39,13 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
         <a
           href="#/"
           onClick={() => setTimeout(() => this.setState({ error: null, copied: false }), 0)}
-          className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
+          className={buttonVariants({ size: "touch" })}
         >
           Back to projects
         </a>
-        <button type="button" onClick={this.copy} className="min-h-11 rounded-lg border px-4 text-sm font-medium hover:bg-muted">
+        <Button variant="outline" size="touch" onClick={this.copy}>
           {this.state.copied ? "Copied" : "Copy error"}
-        </button>
+        </Button>
       </main>
     )
   }

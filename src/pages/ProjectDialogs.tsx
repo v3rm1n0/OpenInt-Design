@@ -42,7 +42,7 @@ export function RenameDialog({ project, onClose, onChanged }: DialogProps) {
           autoFocus
         />
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" className="h-11" disabled={name.trim() === ""}>
+        <Button type="submit" size="touch" disabled={name.trim() === ""}>
           Save
         </Button>
       </form>
@@ -72,10 +72,10 @@ export function DeleteDialog({ project, onClose, onChanged }: DialogProps) {
     >
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="outline" className="h-11" onClick={onClose}>
+        <Button variant="outline" size="touch" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="destructive" className="h-11" onClick={confirm}>
+        <Button variant="destructive" size="touch" onClick={confirm}>
           Delete
         </Button>
       </div>
@@ -133,10 +133,10 @@ export function ExportDialog({ project, onClose }: Omit<DialogProps, "onChanged"
   return (
     <ResponsiveDialog open onOpenChange={(o) => !o && onClose()} title={`Export ${project.name}`}>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <Button className="h-11" disabled={!full} onClick={() => void exportFile()}>
+      <Button size="touch" disabled={!full} onClick={() => void exportFile()}>
         Export file
       </Button>
-      <Button variant="outline" className="h-11" disabled={!full} onClick={copyString}>
+      <Button variant="outline" size="touch" disabled={!full} onClick={copyString}>
         {copied ? "Copied" : "Copy string"}
       </Button>
       {hasBackground && (

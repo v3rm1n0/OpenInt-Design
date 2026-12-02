@@ -5,7 +5,6 @@ import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { ImageError, prepareImage } from "@/lib/image"
 import { readAsDataUrl, checkImageFile } from "@/pages/createProject"
-import { cn } from "@/lib/utils"
 import type { Background } from "@/model/types"
 import { useProject } from "@/store/projectStore"
 import type { Tool } from "./useTool"
@@ -39,7 +38,7 @@ export function AddPlanButton({ onAdded }: { onAdded?: () => void }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <Button type="button" variant="outline" className="flex min-h-11 w-full items-center justify-start gap-2" onClick={() => fileRef.current?.click()}>
+      <Button type="button" variant="outline" size="touch" className="w-full justify-start" onClick={() => fileRef.current?.click()}>
         <ImagePlus /> Add floor plan image
       </Button>
       <input
@@ -77,7 +76,7 @@ export function BackgroundPanel({ background: bg, tool, onTool, onReplaced }: { 
     onReplaced?.()
   }
 
-  const row = "flex min-h-11 w-full items-center justify-start gap-2"
+  const row = "w-full justify-start"
   return (
     <section aria-label="Floor plan" className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
@@ -101,6 +100,7 @@ export function BackgroundPanel({ background: bg, tool, onTool, onReplaced }: { 
       <Button
         type="button"
         variant="outline"
+        size="touch"
         aria-pressed={bg.locked}
         className={row}
         onClick={() => {
@@ -114,18 +114,19 @@ export function BackgroundPanel({ background: bg, tool, onTool, onReplaced }: { 
       <Button
         type="button"
         variant={moving ? "default" : "outline"}
+        size="touch"
         aria-pressed={moving}
         disabled={bg.locked}
-        className={cn(row)}
+        className={row}
         onClick={() => onTool(moving ? "select" : "moveBg")}
       >
         <Hand /> Move plan
       </Button>
-      <Button type="button" variant="outline" disabled={bg.locked} className={row} onClick={() => onTool("calibrate")}>
+      <Button type="button" variant="outline" size="touch" disabled={bg.locked} className={row} onClick={() => onTool("calibrate")}>
         <Ruler /> Calibrate scale
       </Button>
       {bg.locked && <p className="text-sm text-muted-foreground">Unlock the plan to calibrate</p>}
-      <Button type="button" variant="outline" className={row} onClick={() => fileRef.current?.click()}>
+      <Button type="button" variant="outline" size="touch" className={row} onClick={() => fileRef.current?.click()}>
         <ImagePlus /> Replace image
       </Button>
       <input
@@ -143,6 +144,7 @@ export function BackgroundPanel({ background: bg, tool, onTool, onReplaced }: { 
       <Button
         type="button"
         variant="destructive"
+        size="touch"
         className={row}
         onClick={() => {
           if (tool === "moveBg" || tool === "calibrate") onTool("select")

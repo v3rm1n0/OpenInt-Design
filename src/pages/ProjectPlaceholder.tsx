@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { loadProject } from "@/store/library"
 import type { Project } from "@/model/types"
+import { buttonVariants } from "@/components/ui/button"
 
 type State = { status: "loading" } | { status: "missing" } | { status: "ready"; project: Project }
 
@@ -30,7 +31,7 @@ export function NotFound() {
   return (
     <main className="p-4">
       <p>Project not found.</p>
-      <a href="#/" className="inline-flex min-h-11 items-center underline">
+      <a href="#/" className={buttonVariants({ variant: "link", size: "touch", className: "px-0" })}>
         Back to projects
       </a>
     </main>
