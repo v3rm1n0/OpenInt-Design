@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react"
+import { buttonVariants } from "@/components/ui/button"
+import { Toggle } from "@/components/ui/toggle"
 import { cn } from "@/lib/utils"
 
 export const PALETTE: { name: string; value: string }[] = [
@@ -14,6 +16,11 @@ export const PALETTE: { name: string; value: string }[] = [
   { name: "Red", value: "#dc2626" },
 ]
 
+// A swatch shows its pressed state as a primary ring around the dot: a primary fill would hide light swatches in dark mode.
+const SELECTED_DOT = "group-aria-pressed/toggle:ring-2 group-aria-pressed/toggle:ring-primary group-aria-pressed/toggle:ring-offset-2 group-aria-pressed/toggle:ring-offset-background"
+const SELECTED_CUSTOM =
+  "[&::-moz-color-swatch]:shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--primary)] [&::-webkit-color-swatch]:shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--primary)]"
+
 /** Swatches commit immediately; the native picker commits once when the pick ends (change/blur), not on every drag tick. */
 export function ColorField({ value, onCommit }: { value: string; onCommit: (color: string) => void }) {
   const [draft, setDraft] = useState(value)
@@ -22,6 +29,9 @@ export function ColorField({ value, onCommit }: { value: string; onCommit: (colo
   latest.current = { value, onCommit }
 
   useEffect(() => setDraft(value), [value])
+
+  const current = value.toLowerCase()
+  const custom = current !== "" && !PALETTE.some((c) => c.value === current)
 
   useEffect(() => {
     const el = ref.current
@@ -44,23 +54,24 @@ export function ColorField({ value, onCommit }: { value: string; onCommit: (colo
           value={/^#[0-9a-f]{6}$/i.test(draft) ? draft : "#000000"}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => draft && draft !== value && onCommit(draft)}
-          className="size-11 cursor-pointer rounded-lg border bg-transparent p-1"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "icon-touch" }),
+            "cursor-pointer p-[7px] [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-foreground/20 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-foreground/20 [&::-webkit-color-swatch-wrapper]:p-0",
+            custom && SELECTED_CUSTOM,
+          )}
         />
         {PALETTE.map((c) => (
-          <button
+          <Toggle
             key={c.value}
-            type="button"
+            size="icon-touch"
             aria-label={`Color ${c.value}`}
             title={c.name}
-            aria-pressed={value.toLowerCase() === c.value}
-            onClick={() => value.toLowerCase() !== c.value && onCommit(c.value)}
-            className="flex size-11 items-center justify-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            pressed={current === c.value}
+            onPressedChange={() => current !== c.value && onCommit(c.value)}
+            className="aria-pressed:bg-transparent aria-pressed:hover:bg-muted"
           >
-            <span
-              className={cn("size-7 rounded-full border border-black/20", value.toLowerCase() === c.value && "ring-2 ring-primary ring-offset-2 ring-offset-background")}
-              style={{ background: c.value }}
-            />
-          </button>
+            <span className={cn("size-7 rounded-full border border-foreground/20", SELECTED_DOT)} style={{ background: c.value }} />
+          </Toggle>
         ))}
       </div>
     </fieldset>
