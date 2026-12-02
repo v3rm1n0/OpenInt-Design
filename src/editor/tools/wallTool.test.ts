@@ -130,4 +130,34 @@ describe("wallTool", () => {
     h.onPointer(ev("up", { x: 100, y: 0 }, { cancelled: true }), ctx())
     expect(h.preview!(ctx())).toBeNull()
   })
+
+  it("draws free-angle, free-length walls when snapping is off", () => {
+    const h = wallTool()
+    const off = (): ToolCtx => ({ ...ctx(), snap: false })
+    for (const p of [{ x: 3, y: 4 }, { x: 203, y: 71 }]) {
+      h.onPointer(ev("down", p), off())
+      h.onPointer(ev("up", p), off())
+    }
+    expect(walls()[0].a).toEqual({ x: 3, y: 4 })
+    expect(walls()[0].b).toEqual({ x: 203, y: 71 })
+  })
+
+  it("still snaps to an existing endpoint when snapping is off", () => {
+    useProject.getState().addWall({ x: 0, y: 0 }, { x: 300, y: 0 })
+    const h = wallTool()
+    const off = (): ToolCtx => ({ ...ctx(), snap: false })
+    for (const p of [{ x: 302, y: 3 }, { x: 301, y: 200 }]) {
+      h.onPointer(ev("down", p), off())
+      h.onPointer(ev("up", p), off())
+    }
+    expect(walls()[1].a).toEqual({ x: 300, y: 0 })
+  })
+
+  it("snaps a new wall's start onto the body of an existing wall (T-junction)", () => {
+    useProject.getState().addWall({ x: 0, y: 0 }, { x: 400, y: 0 })
+    const h = wallTool()
+    tap(h, { x: 137, y: 5 })
+    tap(h, { x: 137, y: 200 })
+    expect(walls()[1].a).toEqual({ x: 137, y: 0 })
+  })
 })

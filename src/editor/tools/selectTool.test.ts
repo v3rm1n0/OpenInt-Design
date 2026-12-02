@@ -116,6 +116,16 @@ describe("endpoint dragging", () => {
     h.onPointer(ev("up", { x: 200, y: 0 }), ctx())
     expect(s().past.length).toBe(before)
   })
+  it("drags an endpoint freely when snapping is off", () => {
+    s().select(["w1"])
+    const h = selectTool()
+    const off = () => ({ ...ctx(), snap: false })
+    h.onPointer(ev("down", { x: 400, y: 0 }), off())
+    h.onPointer(ev("move", { x: 450, y: 20 }), off())
+    h.onPointer(ev("move", { x: 457, y: 23 }), off())
+    h.onPointer(ev("up", { x: 457, y: 23 }), off())
+    expect(s().project!.walls[0].b).toEqual({ x: 457, y: 23 })
+  })
   it("has a 44px hit area at the endpoint", () => {
     s().select(["w1"])
     const h = selectTool()

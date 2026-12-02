@@ -99,4 +99,18 @@ describe("Editor", () => {
     expect(await screen.findAllByTestId("wall")).toHaveLength(1)
     expect(useProject.getState().past).toHaveLength(1)
   })
+
+  it("has a snapping toggle that defaults on and persists for the session", async () => {
+    const { useEditorUi } = await import("./editorUi")
+    const p = createProject("Snap", "scratch")
+    await saveProject(p)
+    render(<Editor id={p.id} />)
+    const toggle = await screen.findByRole("button", { name: "Toggle snapping" })
+    expect(toggle).toHaveAttribute("aria-pressed", "true")
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute("aria-pressed", "false")
+    expect(useEditorUi.getState().snap).toBe(false)
+    expect(sessionStorage.getItem("editor.snap")).toBe("0")
+    useEditorUi.getState().setSnap(true)
+  })
 })

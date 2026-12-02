@@ -4,7 +4,7 @@ import type { ViewportPointerEvent } from "@/canvas/Viewport"
 import type { Background, Obj, Opening, Project, Wall } from "@/model/types"
 import type { useProject } from "@/store/projectStore"
 
-export type Tool = "select" | "wall" | "door" | "window" | "walkway" | "block" | "circle" | "label" | "measure" | "calibrate" | "moveBg"
+export type Tool = "select" | "wall" | "door" | "window" | "walkway" | "block" | "circle" | "label" | "calibrate" | "moveBg"
 
 export interface ToolCtx {
   project: Project
@@ -13,6 +13,8 @@ export interface ToolCtx {
   setTool(t: Tool): void
   /** Lets a tool that consumed "down" still pan the view when the gesture turns into a drag. */
   setCamera(c: Camera): void
+  /** Grid, angle and wall-edge snapping; endpoint snapping always stays on so rooms close. Defaults to on. */
+  snap?: boolean
 }
 
 export interface ToolHandler {

@@ -198,3 +198,24 @@ describe("labelTool", () => {
     expect(tools).toEqual(["select"])
   })
 })
+
+describe("snapping toggle off", () => {
+  const off = (): ToolCtx => ({ ...ctx(), snap: false })
+  it("places an object at the exact tapped point", () => {
+    const h = objectTool("block")
+    h.onPointer(ev("down", { x: 123, y: 87 }), off())
+    h.onPointer(ev("up", { x: 123, y: 87 }), off())
+    expect(objects()[0]).toMatchObject({ x: 123, y: 87 })
+  })
+
+  it("drags an object freely, off the grid", () => {
+    useProject.getState().addObject(obj())
+    const h = selectTool()
+    const from = { x: 200, y: 200 }
+    h.onPointer(ev("down", from), off())
+    h.onPointer(ev("move", { x: 230, y: 230 }), off())
+    h.onPointer(ev("move", { x: 233, y: 227 }), off())
+    h.onPointer(ev("up", { x: 233, y: 227 }), off())
+    expect(objects()[0]).toMatchObject({ x: 233, y: 227 })
+  })
+})

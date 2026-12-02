@@ -63,6 +63,23 @@ describe("snapPoint", () => {
   });
 });
 
+describe("snapPoint edge and off modes", () => {
+  const walls = [wall("w", 0, 0, 400, 0)];
+  it("snaps onto the body of a wall within the threshold", () => {
+    expect(snapPoint({ x: 137, y: 6 }, { grid: 10, walls, threshold: 10 })).toEqual({ x: 137, y: 0 });
+  });
+  it("prefers an endpoint over the wall body", () => {
+    expect(snapPoint({ x: 396, y: 3 }, { grid: 10, walls, threshold: 10 })).toEqual({ x: 400, y: 0 });
+  });
+  it("ignores the wall body when edgeSnap is off", () => {
+    expect(snapPoint({ x: 137, y: 6 }, { grid: 0, walls, threshold: 10, edgeSnap: false })).toEqual({ x: 137, y: 6 });
+  });
+  it("leaves the point free with grid 0 and angleSnap 0", () => {
+    const p = snapPoint({ x: 123.4, y: 57.9 }, { grid: 0, angleSnap: 0, walls: [], threshold: 10, from: { x: 0, y: 0 } });
+    expect(p).toEqual({ x: 123.4, y: 57.9 });
+  });
+});
+
 describe("projectOnWall", () => {
   it("projects onto the wall and clamps to its ends", () => {
     const w = wall("w", 0, 0, 100, 0);
@@ -113,6 +130,23 @@ describe("findRooms", () => {
     const rooms = findRooms(walls);
     expect(rooms).toHaveLength(1);
     expect(rooms[0].wallIds).not.toContain("tail");
+  });
+  it("splits a wall at a T-junction so a partition closes two rooms", () => {
+    const walls = [
+      wall("top", 0, 0, 400, 0),
+      wall("right", 400, 0, 400, 300),
+      wall("bottom", 400, 300, 0, 300),
+      wall("left", 0, 300, 0, 0),
+      wall("mid", 150, 0, 150, 300),
+    ];
+    const rooms = findRooms(walls);
+    expect(rooms.map((r) => r.area).sort((p, q) => p - q)).toEqual([45000, 75000]);
+    const small = rooms.find((r) => r.area === 45000)!;
+    expect([...small.wallIds].sort()).toEqual(["bottom", "left", "mid", "top"]);
+    expect(small.polygon.length).toBeGreaterThanOrEqual(4);
+  });
+  it("does not split a wall at a point that only matches its end", () => {
+    expect(findRooms([...square, wall("tail", 400, 300, 500, 300)])).toHaveLength(1);
   });
   it("splits two adjacent rooms sharing a wall", () => {
     const split = [

@@ -1,6 +1,18 @@
 import { create } from "zustand"
 
+const SNAP_KEY = "editor.snap"
+
+function readSnap(): boolean {
+  try {
+    return sessionStorage.getItem(SNAP_KEY) !== "0"
+  } catch {
+    return true
+  }
+}
+
 interface EditorUi {
+  snap: boolean
+  setSnap: (snap: boolean) => void
   /** Incremented to ask the Inspector to expand and focus its label field. */
   focusLabel: number
   requestLabelFocus: () => void
@@ -10,6 +22,15 @@ interface EditorUi {
 }
 
 export const useEditorUi = create<EditorUi>()((set) => ({
+  snap: readSnap(),
+  setSnap: (snap) => {
+    try {
+      sessionStorage.setItem(SNAP_KEY, snap ? "1" : "0")
+    } catch {
+      // storage unavailable: the choice just won't persist
+    }
+    set({ snap })
+  },
   focusLabel: 0,
   requestLabelFocus: () => set((s) => ({ focusLabel: s.focusLabel + 1 })),
   planOpen: false,

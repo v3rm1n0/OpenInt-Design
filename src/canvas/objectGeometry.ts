@@ -56,23 +56,23 @@ export function hitHandle(o: Obj, p: Vec2, zoom: number): "resize" | "rotate" | 
   return dt <= r ? "rotate" : null
 }
 
-export const moveObject = (o: Obj, delta: Vec2): Pick<Obj, "x" | "y"> => ({
-  x: snap(o.x + delta.x),
-  y: snap(o.y + delta.y),
+export const moveObject = (o: Obj, delta: Vec2, grid = GRID): Pick<Obj, "x" | "y"> => ({
+  x: snap(o.x + delta.x, grid),
+  y: snap(o.y + delta.y, grid),
 })
 
 /** Drags the bottom-right corner; the opposite corner stays fixed in world space. */
-export function resizeObject(o: Obj, p: Vec2): Pick<Obj, "x" | "y" | "w" | "h"> {
+export function resizeObject(o: Obj, p: Vec2, grid = GRID): Pick<Obj, "x" | "y" | "w" | "h"> {
   const l = toLocal(o, p)
-  let w = Math.max(MIN_SIZE, snap(l.x + o.w / 2))
-  let h = Math.max(MIN_SIZE, snap(l.y + o.h / 2))
+  let w = Math.max(MIN_SIZE, snap(l.x + o.w / 2, grid))
+  let h = Math.max(MIN_SIZE, snap(l.y + o.h / 2, grid))
   if (o.kind === "circle") w = h = Math.max(w, h)
   // New centre = fixed corner + R(w/2, h/2), with the fixed corner at c + R(-w0/2, -h0/2).
   const shift = rotate({ x: (w - o.w) / 2, y: (h - o.h) / 2 }, o.rotation)
   return { x: o.x + shift.x, y: o.y + shift.y, w, h }
 }
 
-export function rotateObject(o: Obj, p: Vec2): number {
+export function rotateObject(o: Obj, p: Vec2, step = ROTATE_STEP): number {
   const deg = Math.atan2(p.y - o.y, p.x - o.x) / RAD + 90
-  return ((Math.round(deg / ROTATE_STEP) * ROTATE_STEP) % 360 + 360) % 360
+  return ((Math.round(deg / step) * step) % 360 + 360) % 360
 }

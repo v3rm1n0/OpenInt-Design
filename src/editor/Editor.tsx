@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react"
 import { toast } from "sonner"
-import { ArrowLeft, Check, Play, Ruler, X } from "lucide-react"
+import { ArrowLeft, Check, Magnet, Play, Ruler, X } from "lucide-react"
 import { SelectionHandles } from "@/canvas/SelectionHandles"
 import { WallHandles } from "@/canvas/WallHandles"
 import { backgroundBounds, useImageSize } from "@/canvas/BackgroundView"
@@ -84,6 +84,7 @@ function EditorBody({ id }: { id: string }) {
   const [pending, setPending] = useState<CalibrationRequest | null>(null)
   const fitPending = useRef(uncalibrated)
   const planOpen = useEditorUi((s) => s.planOpen)
+  const snap = useEditorUi((s) => s.snap)
   const imageSize = useImageSize(project?.background?.image)
   const sizeRef = useRef(imageSize)
   sizeRef.current = imageSize
@@ -234,6 +235,7 @@ function EditorBody({ id }: { id: string }) {
     actions: useProject.getState(),
     setTool: changeTool,
     setCamera,
+    snap: useEditorUi.getState().snap,
   })
 
   const onPointer = (e: ViewportPointerEvent) => {
@@ -286,6 +288,15 @@ function EditorBody({ id }: { id: string }) {
           className={cn("flex size-11 items-center justify-center rounded-lg hover:bg-muted", showDims && "bg-muted")}
         >
           <Ruler className="size-5" />
+        </button>
+        <button
+          type="button"
+          aria-label="Toggle snapping"
+          aria-pressed={snap}
+          onClick={() => useEditorUi.getState().setSnap(!snap)}
+          className={cn("flex size-11 items-center justify-center rounded-lg hover:bg-muted", snap && "bg-muted")}
+        >
+          <Magnet className="size-5" />
         </button>
         <a
           href={`#/p/${encodeURIComponent(id)}/present`}

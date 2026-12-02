@@ -16,10 +16,19 @@ interface SnapOptions {
   threshold: number;
   from?: Vec2;
   angleSnap?: number;
+  /** Snap to the nearest point along a wall's body (T-junctions). On by default. */
+  edgeSnap?: boolean;
+}
+
+/** Offset along the wall when `p` lies within `tol` of its body, away from both ends. */
+function interiorOffset(p: Vec2, w: Wall, tol: number): number | null {
+  const len = wallLength(w);
+  const { offset, dist } = projectOnWall(p, w);
+  return dist <= tol && offset > NODE_TOLERANCE && offset < len - NODE_TOLERANCE ? offset : null;
 }
 
 export function snapPoint(p: Vec2, opts: SnapOptions): Vec2 {
-  const { grid, walls, threshold, from, angleSnap = 15 } = opts;
+  const { grid, walls, threshold, from, angleSnap = 15, edgeSnap = true } = opts;
 
   let best: Vec2 | null = null;
   let bestDist = threshold;
@@ -33,6 +42,23 @@ export function snapPoint(p: Vec2, opts: SnapOptions): Vec2 {
     }
   }
   if (best) return { x: best.x, y: best.y };
+
+  if (edgeSnap) {
+    let hit: Vec2 | null = null;
+    let hitDist = threshold;
+    for (const w of walls) {
+      const offset = interiorOffset(p, w, hitDist);
+      if (offset === null) continue;
+      const len = wallLength(w);
+      const q = { x: w.a.x + ((w.b.x - w.a.x) / len) * offset, y: w.a.y + ((w.b.y - w.a.y) / len) * offset };
+      const d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d <= hitDist) {
+        hit = q;
+        hitDist = d;
+      }
+    }
+    if (hit) return hit;
+  }
 
   const snapGrid = (v: number) => (grid > 0 ? Math.round(v / grid) * grid : v);
 
@@ -122,6 +148,7 @@ export function planEndpointMove(
 
 interface HalfEdge {
   wallId: string;
+  seg: number;
   from: number;
   to: number;
   angle: number;
@@ -132,9 +159,11 @@ interface HalfEdge {
  * walked with the face on the left, so interior faces come out with positive
  * signed area and the unbounded face with negative. Bridges (walls with the
  * same face on both sides, e.g. dangling walls) are dropped from wallIds.
- * Walls that cross without sharing an endpoint are not split.
+ * A wall whose body another wall's endpoint touches (a T-junction) is split
+ * there. Walls that cross without sharing an endpoint are not split.
+ * `polygon` is the room outline in walk order.
  */
-export function findRooms(walls: Wall[]): { wallIds: string[]; area: number }[] {
+export function findRooms(walls: Wall[]): { wallIds: string[]; area: number; polygon: Vec2[] }[] {
   const nodes: Vec2[] = [];
   const nodeFor = (p: Vec2): number => {
     const i = nodes.findIndex((n) => Math.hypot(n.x - p.x, n.y - p.y) <= NODE_TOLERANCE);
@@ -143,19 +172,29 @@ export function findRooms(walls: Wall[]): { wallIds: string[]; area: number }[] 
     return nodes.length - 1;
   };
 
+  const ends = walls.flatMap((w) => [w.a, w.b]);
   const out: HalfEdge[][] = [];
   const edges: HalfEdge[] = [];
+  let seg = 0;
   for (const w of walls) {
-    const a = nodeFor(w.a);
-    const b = nodeFor(w.b);
-    if (a === b) continue;
-    const dir = (f: number, t: number) =>
-      Math.atan2(nodes[t].y - nodes[f].y, nodes[t].x - nodes[f].x);
-    const fwd: HalfEdge = { wallId: w.id, from: a, to: b, angle: dir(a, b) };
-    const back: HalfEdge = { wallId: w.id, from: b, to: a, angle: dir(b, a) };
-    edges.push(fwd, back);
-    (out[a] ??= []).push(fwd);
-    (out[b] ??= []).push(back);
+    const touching = ends
+      .map((q) => ({ q, offset: interiorOffset(q, w, NODE_TOLERANCE) }))
+      .filter((t): t is { q: Vec2; offset: number } => t.offset !== null)
+      .sort((m, n) => m.offset - n.offset);
+    const path = [w.a, ...touching.map((t) => t.q), w.b];
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = nodeFor(path[i]);
+      const b = nodeFor(path[i + 1]);
+      if (a === b) continue;
+      const dir = (f: number, t: number) =>
+        Math.atan2(nodes[t].y - nodes[f].y, nodes[t].x - nodes[f].x);
+      const id = seg++;
+      const fwd: HalfEdge = { wallId: w.id, seg: id, from: a, to: b, angle: dir(a, b) };
+      const back: HalfEdge = { wallId: w.id, seg: id, from: b, to: a, angle: dir(b, a) };
+      edges.push(fwd, back);
+      (out[a] ??= []).push(fwd);
+      (out[b] ??= []).push(back);
+    }
   }
   for (const list of out) list?.sort((p, q) => p.angle - q.angle);
 
@@ -167,7 +206,7 @@ export function findRooms(walls: Wall[]): { wallIds: string[]; area: number }[] 
   };
 
   const visited = new Set<HalfEdge>();
-  const rooms: { wallIds: string[]; area: number }[] = [];
+  const rooms: { wallIds: string[]; area: number; polygon: Vec2[] }[] = [];
   for (const start of edges) {
     if (visited.has(start)) continue;
     const face: HalfEdge[] = [];
@@ -187,10 +226,10 @@ export function findRooms(walls: Wall[]): { wallIds: string[]; area: number }[] 
     const area = twice / 2;
     if (area <= 1e-6) continue;
 
-    const counts = new Map<string, number>();
-    for (const h of face) counts.set(h.wallId, (counts.get(h.wallId) ?? 0) + 1);
-    const wallIds = [...counts].filter(([, c]) => c === 1).map(([id]) => id);
-    rooms.push({ wallIds, area });
+    const counts = new Map<number, { wallId: string; n: number }>();
+    for (const h of face) counts.set(h.seg, { wallId: h.wallId, n: (counts.get(h.seg)?.n ?? 0) + 1 });
+    const wallIds = [...new Set([...counts.values()].filter((c) => c.n === 1).map((c) => c.wallId))];
+    rooms.push({ wallIds, area, polygon: face.map((h) => nodes[h.from]) });
   }
   return rooms;
 }

@@ -1,5 +1,5 @@
 import { panBy } from "@/canvas/camera"
-import { HANDLE_HIT_PX, hitHandle, moveObject, resizeObject, rotateObject } from "@/canvas/objectGeometry"
+import { HANDLE_HIT_PX, ROTATE_STEP, hitHandle, moveObject, resizeObject, rotateObject } from "@/canvas/objectGeometry"
 import { clampOpening, planEndpointMove, projectOnWall, snapPoint } from "@/model/geometry"
 import type { Obj, Opening, Vec2, Wall } from "@/model/types"
 import type { ToolHandler } from "../useTool"
@@ -40,12 +40,13 @@ export function selectTool(): ToolHandler {
 
   let cached: { d: Down; patch: Partial<Obj>; value: Record<string, Partial<Obj>> } | null = null
 
-  const compute = (d: Down, world: Vec2): Partial<Obj> | undefined => {
+  const compute = (d: Down, world: Vec2, snap: boolean): Partial<Obj> | undefined => {
     const o = d.target
     if (!o) return undefined
-    if (d.mode === "move") return moveObject(o, { x: world.x - d.startWorld.x, y: world.y - d.startWorld.y })
-    if (d.mode === "resize") return resizeObject(o, world)
-    return { rotation: rotateObject(o, world) }
+    const grid = snap ? GRID : 0
+    if (d.mode === "move") return moveObject(o, { x: world.x - d.startWorld.x, y: world.y - d.startWorld.y }, grid)
+    if (d.mode === "resize") return resizeObject(o, world, grid)
+    return { rotation: rotateObject(o, world, snap ? ROTATE_STEP : 1) }
   }
 
   return {
@@ -111,7 +112,14 @@ export function selectTool(): ToolHandler {
             if (Math.hypot(w.a.x - old.x, w.a.y - old.y) <= CONNECT_CM || Math.hypot(w.b.x - old.x, w.b.y - old.y) <= CONNECT_CM) moving.add(w.id)
           }
           const pointer = { x: e.world.x + d.grabVec!.x, y: e.world.y + d.grabVec!.y }
-          const to = snapPoint(pointer, { grid: GRID, walls: project.walls.filter((w) => !moving.has(w.id)), threshold: SNAP_PX / zoom })
+          const snapOn = ctx.snap !== false
+          const to = snapPoint(pointer, {
+            grid: snapOn ? GRID : 0,
+            angleSnap: 0,
+            edgeSnap: snapOn,
+            walls: project.walls.filter((w) => !moving.has(w.id)),
+            threshold: SNAP_PX / zoom,
+          })
           const plan = planEndpointMove(project, wall.id, d.which!, to)
           if (plan && !("error" in plan)) {
             d.to = to
@@ -135,7 +143,7 @@ export function selectTool(): ToolHandler {
           if (!clash && offset !== (d.scene?.openings?.find((x) => x.id === o.id)?.offset ?? o.offset)) {
             d.scene = { openings: project.openings.map((x) => (x.id === o.id ? { ...x, offset } : x)) }
           }
-        } else d.patch = compute(d, e.world)
+        } else d.patch = compute(d, e.world, ctx.snap !== false)
         d.prev = e.screen
         return
       }

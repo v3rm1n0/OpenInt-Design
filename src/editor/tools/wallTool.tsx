@@ -30,11 +30,12 @@ export function wallTool(): ToolHandler {
 
   const snap = (raw: Vec2, ctx: ToolCtx) =>
     snapPoint(raw, {
-      grid: GRID_CM,
+      grid: ctx.snap === false ? 0 : GRID_CM,
       walls: ctx.project.walls,
       threshold: SNAP_PX / ctx.camera.zoom,
       from: last ?? undefined,
-      angleSnap: 15,
+      angleSnap: ctx.snap === false ? 0 : 15,
+      edgeSnap: ctx.snap !== false,
     })
 
   const addUnique = (a: Vec2, b: Vec2, ctx: ToolCtx) => {

@@ -13,7 +13,7 @@ const DEFAULT_SIZE: Record<Obj["kind"], { w: number; h: number }> = {
 
 export function objectTool(kind: Obj["kind"]): ToolHandler {
   return tapGesture((world, ctx) => {
-    const { x, y } = snapPoint(world, { grid: GRID, walls: [], threshold: 0 })
+    const { x, y } = snapPoint(world, { grid: ctx.snap === false ? 0 : GRID, walls: [], threshold: 0 })
     const id = crypto.randomUUID()
     const color = OBJECT_PALETTE[ctx.project.objects.length % OBJECT_PALETTE.length]
     ctx.actions.addObject({ id, kind, x, y, ...DEFAULT_SIZE[kind], rotation: 0, color })
