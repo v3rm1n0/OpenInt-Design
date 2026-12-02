@@ -34,6 +34,12 @@ describe("parseLength", () => {
     expect(parseLength("", "m")).toBeNull();
     expect(parseLength(`8'x"`, "ft-in")).toBeNull();
   });
+  it("rejects negative input in every unit", () => {
+    expect(parseLength("-2.5", "m")).toBeNull();
+    expect(parseLength("-5", "cm")).toBeNull();
+    expect(parseLength("-8'", "ft-in")).toBeNull();
+    expect(parseLength("-5 cm", "ft-in")).toBeNull();
+  });
   it("round-trips ft-in", () => {
     const cm = parseLength(`8'2"`, "ft-in");
     expect(cm).not.toBeNull();

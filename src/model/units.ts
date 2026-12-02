@@ -34,9 +34,9 @@ export function parseLength(s: string, unit: Unit): number | null {
   const str = s.trim().toLowerCase();
   if (!str) return null;
 
-  const metric = str.match(new RegExp(`^-?${NUM}\\s*(cm|m)?$`));
+  const metric = str.match(new RegExp(`^${NUM}\\s*(cm|m)?$`));
   if (metric && (unit !== "ft-in" || metric[2])) {
-    const value = Number(str.match(/^-?[\d.]+/)![0]) * (str.startsWith("-") ? -1 : 1);
+    const value = Number(metric[1]);
     const u = metric[2] ?? unit;
     return u === "m" ? value * 100 : value;
   }
