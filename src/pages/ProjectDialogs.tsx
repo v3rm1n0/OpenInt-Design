@@ -94,12 +94,26 @@ export function ExportDialog({ project, onClose }: Omit<DialogProps, "onChanged"
       .catch(() => setError("Couldn't load the project."))
   }, [project.id])
 
-  function downloadFile() {
+  async function exportFile() {
     if (!full) return
-    const url = URL.createObjectURL(encodeFile(full))
+    const blob = encodeFile(full)
+    const filename = `${full.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_")}.openint.json`
+    // Installed iOS apps ignore download links, so touch devices try the share sheet first.
+    if (navigator.maxTouchPoints > 0 && navigator.canShare && navigator.share) {
+      const file = new File([blob], filename, { type: blob.type })
+      if (navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] })
+          return
+        } catch (e) {
+          if (e instanceof DOMException && e.name === "AbortError") return
+        }
+      }
+    }
+    const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = `${full.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_")}.openint.json`
+    a.download = filename
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
@@ -119,7 +133,7 @@ export function ExportDialog({ project, onClose }: Omit<DialogProps, "onChanged"
   return (
     <ResponsiveDialog open onOpenChange={(o) => !o && onClose()} title={`Export ${project.name}`}>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <Button className="h-11" disabled={!full} onClick={downloadFile}>
+      <Button className="h-11" disabled={!full} onClick={() => void exportFile()}>
         Export file
       </Button>
       <Button variant="outline" className="h-11" disabled={!full} onClick={copyString}>

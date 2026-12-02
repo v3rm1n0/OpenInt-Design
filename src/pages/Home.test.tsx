@@ -87,6 +87,75 @@ describe("Home", () => {
     URL.revokeObjectURL = origRevoke
   })
 
+  describe("export on touch devices", () => {
+    const setup = async () => {
+      await saveProject(createProject("Study", "scratch"))
+      const createObjectURL = vi.fn(() => "blob:x")
+      URL.createObjectURL = createObjectURL
+      URL.revokeObjectURL = vi.fn()
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
+      const user = userEvent.setup()
+      render(<Home />)
+      await screen.findByText("Study")
+      await user.click(screen.getByRole("button", { name: "Export Study" }))
+      const exportFile = await screen.findByRole("button", { name: "Export file" })
+      await waitFor(() => expect(exportFile).toBeEnabled())
+      return { user, exportFile, createObjectURL, click }
+    }
+    const origCreate = URL.createObjectURL
+    const origRevoke = URL.revokeObjectURL
+    afterEach(() => {
+      URL.createObjectURL = origCreate
+      URL.revokeObjectURL = origRevoke
+      vi.restoreAllMocks()
+      Reflect.deleteProperty(navigator, "share")
+      Reflect.deleteProperty(navigator, "canShare")
+      Reflect.deleteProperty(navigator, "maxTouchPoints")
+    })
+    const stubTouch = (share: () => Promise<void>, canShare = () => true) => {
+      Object.defineProperty(navigator, "maxTouchPoints", { value: 5, configurable: true })
+      Object.defineProperty(navigator, "canShare", { value: vi.fn(canShare), configurable: true })
+      Object.defineProperty(navigator, "share", { value: vi.fn(share), configurable: true })
+    }
+
+    it("shares the file through the share sheet when available", async () => {
+      stubTouch(async () => {})
+      const { user, exportFile, createObjectURL } = await setup()
+      await user.click(exportFile)
+      expect(navigator.share).toHaveBeenCalledOnce()
+      const arg = vi.mocked(navigator.share).mock.calls[0][0] as { files: File[] }
+      expect(arg.files[0].name).toBe("Study.openint.json")
+      expect(createObjectURL).not.toHaveBeenCalled()
+    })
+
+    it("falls back to a download when sharing fails", async () => {
+      stubTouch(async () => {
+        throw new DOMException("nope", "NotAllowedError")
+      })
+      const { user, exportFile, createObjectURL } = await setup()
+      await user.click(exportFile)
+      await waitFor(() => expect(createObjectURL).toHaveBeenCalled())
+    })
+
+    it("does not download when the user cancels the share sheet", async () => {
+      stubTouch(async () => {
+        throw new DOMException("cancelled", "AbortError")
+      })
+      const { user, exportFile, createObjectURL } = await setup()
+      await user.click(exportFile)
+      await waitFor(() => expect(navigator.share).toHaveBeenCalled())
+      expect(createObjectURL).not.toHaveBeenCalled()
+    })
+
+    it("downloads when the device cannot share files", async () => {
+      stubTouch(async () => {}, () => false)
+      const { user, exportFile, createObjectURL } = await setup()
+      await user.click(exportFile)
+      expect(navigator.share).not.toHaveBeenCalled()
+      expect(createObjectURL).toHaveBeenCalled()
+    })
+  })
+
   it("copies the string for a project with a background and notes the image is left out", async () => {
     await saveProject(createProject("Plan", "plan", "data:image/png;base64,AAAA"))
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
