@@ -1,0 +1,30 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+const toast = vi.fn()
+vi.mock("sonner", () => ({ toast }))
+
+describe("pwa update toasts", () => {
+  beforeEach(() => {
+    toast.mockClear()
+    vi.resetModules()
+  })
+
+  it("announces offline readiness only once", async () => {
+    const { notifyOfflineReady } = await import("./updates")
+    notifyOfflineReady()
+    notifyOfflineReady()
+    expect(toast).toHaveBeenCalledTimes(1)
+    expect(toast).toHaveBeenCalledWith("Ready to work offline")
+  })
+
+  it("offers a reload action that calls the reload callback", async () => {
+    const { notifyUpdateAvailable } = await import("./updates")
+    const reload = vi.fn()
+    notifyUpdateAvailable(reload)
+    const opts = toast.mock.calls[0][1]
+    expect(toast.mock.calls[0][0]).toBe("New version available")
+    expect(opts.action.label).toBe("Reload")
+    opts.action.onClick()
+    expect(reload).toHaveBeenCalled()
+  })
+})
