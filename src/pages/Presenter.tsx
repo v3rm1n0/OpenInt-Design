@@ -1,0 +1,227 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { ArrowLeft, Maximize2, Minimize2, Scan, SlidersHorizontal } from "lucide-react"
+import { useImageSize } from "@/canvas/BackgroundView"
+import { SceneView } from "@/canvas/SceneView"
+import { fitCamera, recenterOnResize, type Camera } from "@/canvas/camera"
+import { cn } from "@/lib/utils"
+import type { Project } from "@/model/types"
+import { loadProject } from "@/store/library"
+import { NotFound } from "./ProjectPlaceholder"
+
+type Load = { status: "loading" } | { status: "missing" } | { status: "ready"; project: Project }
+
+interface Options {
+  dimensions: boolean
+  labels: boolean
+  plan: boolean
+  heights: boolean
+  rooms: boolean
+}
+
+const DEFAULTS: Options = { dimensions: true, labels: true, plan: true, heights: false, rooms: true }
+const STORAGE_KEY = "presenter.options"
+const TAP_SLOP_PX = 6
+
+function readOptions(): Options {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : DEFAULTS
+  } catch {
+    return DEFAULTS
+  }
+}
+
+function writeOptions(o: Options) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(o))
+  } catch {
+    // storage unavailable: the choice just won't persist
+  }
+}
+
+const canFullscreen = () => typeof document !== "undefined" && !!document.fullscreenEnabled && !!document.documentElement.requestFullscreen
+
+export function Presenter({ id }: { id: string }) {
+  const [state, setState] = useState<Load>({ status: "loading" })
+
+  useEffect(() => {
+    let cancelled = false
+    setState({ status: "loading" })
+    loadProject(id)
+      .then((p) => !cancelled && setState(p ? { status: "ready", project: p } : { status: "missing" }))
+      .catch(() => !cancelled && setState({ status: "missing" }))
+    return () => {
+      cancelled = true
+    }
+  }, [id])
+
+  if (state.status === "loading") return <main className="p-4">Loading…</main>
+  if (state.status === "missing") return <NotFound />
+  return <PresenterBody project={state.project} />
+}
+
+function PresenterBody({ project }: { project: Project }) {
+  const [options, setOptions] = useState(readOptions)
+  const [barVisible, setBarVisible] = useState(true)
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const [camera, setCameraState] = useState<Camera | null>(null)
+  const camRef = useRef<Camera | null>(null)
+  const area = useRef<HTMLDivElement>(null)
+  const down = useRef<{ x: number; y: number } | null>(null)
+  const fitted = useRef(false)
+  const moved = useRef(false)
+  const [fullscreen, setFullscreen] = useState(false)
+  const fullscreenOk = canFullscreen()
+
+  const rawSize = useImageSize(project.background?.image)
+  const bgSize = options.plan && rawSize ? { w: rawSize.width, h: rawSize.height } : undefined
+  const bgRef = useRef(bgSize)
+  bgRef.current = bgSize
+
+  const setCamera = useCallback((c: Camera) => {
+    camRef.current = c
+    setCameraState(c)
+  }, [])
+
+  const fit = useCallback(() => {
+    const r = area.current?.getBoundingClientRect()
+    setCamera(fitCamera(project, { width: r?.width || 800, height: r?.height || 600 }, 32, bgRef.current))
+  }, [project, setCamera])
+
+  useLayoutEffect(() => {
+    fit()
+  }, [fit])
+
+  // The image may decode after the first fit; refit once, unless the viewer already moved the camera.
+  const hasBgSize = !!bgSize
+  useEffect(() => {
+    if (hasBgSize && !fitted.current && !moved.current) fit()
+    if (hasBgSize) fitted.current = true
+  }, [hasBgSize, fit])
+
+  useEffect(() => {
+    const el = area.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    let size = { w: el.clientWidth, h: el.clientHeight }
+    const ro = new ResizeObserver(() => {
+      const next = { w: el.clientWidth, h: el.clientHeight }
+      if (camRef.current && (next.w !== size.w || next.h !== size.h)) setCamera(recenterOnResize(camRef.current, size, next))
+      size = next
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [setCamera])
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(!!document.fullscreenElement)
+    document.addEventListener("fullscreenchange", onChange)
+    return () => document.removeEventListener("fullscreenchange", onChange)
+  }, [])
+
+  const toggleFullscreen = () => {
+    const op = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+    op?.catch(() => {})
+  }
+
+  const set = (key: keyof Options) =>
+    setOptions((o) => {
+      const next = { ...o, [key]: !o[key] }
+      writeOptions(next)
+      return next
+    })
+
+  const empty = project.walls.length === 0 && project.objects.length === 0 && !project.background
+
+  const toggles: { key: keyof Options; label: string; hidden?: boolean }[] = [
+    { key: "dimensions", label: "Dimensions" },
+    { key: "labels", label: "Labels" },
+    { key: "plan", label: "Plan", hidden: !project.background },
+    { key: "heights", label: "Heights" },
+    { key: "rooms", label: "Room areas" },
+  ]
+
+  const barButton = "flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-2 text-sm font-medium hover:bg-muted"
+
+  return (
+    <div className="fixed inset-0 bg-background text-foreground">
+      <div
+        ref={area}
+        className="absolute inset-0"
+        onPointerDown={(e) => {
+          down.current = { x: e.clientX, y: e.clientY }
+        }}
+        onPointerUp={(e) => {
+          const d = down.current
+          down.current = null
+          if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < TAP_SLOP_PX) setBarVisible((v) => !v)
+        }}
+      >
+        {camera && (
+          <SceneView
+            project={project}
+            camera={camera}
+            onCamera={(c) => {
+              moved.current = true
+              setCamera(c)
+            }}
+            readOnly
+            showDimensions={options.dimensions}
+            showLabels={options.labels}
+            showBackground={options.plan}
+            showHeights={options.heights}
+            showRooms={options.rooms}
+          />
+        )}
+        {empty && (
+          <p className="pointer-events-none absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-sm text-muted-foreground">
+            Nothing to present yet — open the editor
+          </p>
+        )}
+      </div>
+      {barVisible && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-stretch gap-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]">
+          <header className="pointer-events-auto flex items-center gap-0.5 rounded-xl border bg-background/90 p-1 shadow backdrop-blur">
+            <a href={`#/p/${encodeURIComponent(project.id)}/edit`} aria-label="Back to editor" className={barButton}>
+              <ArrowLeft className="size-5" />
+            </a>
+            <h1 className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{project.name}</h1>
+            <button type="button" aria-label="Fit" onClick={fit} className={barButton}>
+              <Scan className="size-5" />
+            </button>
+            {fullscreenOk && (
+              <button type="button" aria-label="Fullscreen" aria-pressed={fullscreen} onClick={toggleFullscreen} className={barButton}>
+                {fullscreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="View options"
+              aria-expanded={optionsOpen}
+              onClick={() => setOptionsOpen((v) => !v)}
+              className={cn(barButton, optionsOpen && "bg-muted")}
+            >
+              <SlidersHorizontal className="size-5" />
+            </button>
+          </header>
+          {optionsOpen && (
+            <div role="group" aria-label="View options" className="pointer-events-auto flex flex-wrap gap-1 self-end rounded-xl border bg-background/95 p-1 shadow backdrop-blur">
+              {toggles
+                .filter((t) => !t.hidden)
+                .map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    aria-pressed={options[t.key]}
+                    onClick={() => set(t.key)}
+                    className={cn("min-h-11 min-w-11 rounded-lg border px-3 text-sm font-medium", options[t.key] ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

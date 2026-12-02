@@ -1,6 +1,7 @@
 import { Toaster } from "@/components/ui/sonner"
 import { Editor } from "@/editor/Editor"
-import { NotFound, ProjectPlaceholder } from "@/pages/ProjectPlaceholder"
+import { NotFound } from "@/pages/ProjectPlaceholder"
+import { Presenter } from "@/pages/Presenter"
 import { Home } from "@/pages/Home"
 import { useRoute } from "@/router"
 
@@ -12,7 +13,7 @@ function Routes() {
     case "edit":
       return <Editor key={route.id} id={route.id} />
     case "present":
-      return <ProjectPlaceholder key={route.id} id={route.id} label="Presenter" />
+      return <Presenter key={route.id} id={route.id} />
     default:
       return <NotFound />
   }
