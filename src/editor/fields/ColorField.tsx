@@ -37,6 +37,15 @@ export function ColorField({ value, onCommit }: { value: string; onCommit: (colo
     <fieldset className="flex flex-col gap-1">
       <legend className="mb-1 text-xs font-medium text-muted-foreground">Color</legend>
       <div className="flex flex-wrap gap-1">
+        <input
+          ref={ref}
+          type="color"
+          aria-label="Custom color"
+          value={/^#[0-9a-f]{6}$/i.test(draft) ? draft : "#000000"}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => draft && draft !== value && onCommit(draft)}
+          className="size-11 cursor-pointer rounded-lg border bg-transparent p-1"
+        />
         {PALETTE.map((c) => (
           <button
             key={c.value}
@@ -53,15 +62,6 @@ export function ColorField({ value, onCommit }: { value: string; onCommit: (colo
             />
           </button>
         ))}
-        <input
-          ref={ref}
-          type="color"
-          aria-label="Custom color"
-          value={/^#[0-9a-f]{6}$/i.test(draft) ? draft : "#000000"}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => draft && draft !== value && onCommit(draft)}
-          className="size-11 cursor-pointer rounded-lg border bg-transparent p-1"
-        />
       </div>
     </fieldset>
   )
