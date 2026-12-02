@@ -4,7 +4,7 @@ import type { Obj } from "@/model/types"
 const LABEL_PX = 13
 const STROKE = { stroke: "rgba(0,0,0,0.45)", strokeWidth: 1, vectorEffect: "non-scaling-stroke" as const }
 
-const ObjectItem = memo(function ObjectItem({ obj: o, zoom }: { obj: Obj; zoom: number }) {
+const ObjectItem = memo(function ObjectItem({ obj: o, zoom, showLabel }: { obj: Obj; zoom: number; showLabel: boolean }) {
   return (
     <g data-testid={`object-${o.kind}`}>
       <g transform={`translate(${o.x} ${o.y}) rotate(${o.rotation})`}>
@@ -14,7 +14,7 @@ const ObjectItem = memo(function ObjectItem({ obj: o, zoom }: { obj: Obj; zoom: 
           <rect x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} fill={o.color} {...STROKE} />
         )}
       </g>
-      {o.label && (
+      {showLabel && o.label && (
         <text
           transform={`translate(${o.x} ${o.y}) scale(${1 / zoom})`}
           textAnchor="middle"
@@ -34,16 +34,18 @@ export function ObjectView({
   objects,
   zoom,
   overrides,
+  showLabels = true,
 }: {
   objects: Obj[]
   zoom: number
+  showLabels?: boolean
   overrides?: Record<string, Partial<Obj>>
 }) {
   return (
     <>
       {objects.map((o) => {
         const patch = overrides?.[o.id]
-        return <ObjectItem key={o.id} obj={patch ? { ...o, ...patch } : o} zoom={zoom} />
+        return <ObjectItem key={o.id} obj={patch ? { ...o, ...patch } : o} zoom={zoom} showLabel={showLabels} />
       })}
     </>
   )

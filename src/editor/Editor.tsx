@@ -1,18 +1,15 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react"
 import { toast } from "sonner"
 import { ArrowLeft, Check, Play, Ruler, X } from "lucide-react"
-import { DimensionLabel } from "@/canvas/DimensionLabel"
-import { ObjectView } from "@/canvas/ObjectView"
-import { OpeningView } from "@/canvas/OpeningView"
 import { SelectionHandles } from "@/canvas/SelectionHandles"
 import { WallHandles } from "@/canvas/WallHandles"
-import { WallView } from "@/canvas/WallView"
-import { BackgroundView, backgroundBounds, useImageSize } from "@/canvas/BackgroundView"
-import { Viewport, type ViewportPointerEvent } from "@/canvas/Viewport"
+import { backgroundBounds, useImageSize } from "@/canvas/BackgroundView"
+import { SceneView } from "@/canvas/SceneView"
+import type { ViewportPointerEvent } from "@/canvas/Viewport"
 import { fitBounds, recenterOnResize, type Camera } from "@/canvas/camera"
 import { NotFound } from "@/pages/ProjectPlaceholder"
 import { cn } from "@/lib/utils"
-import type { Obj, Opening, Unit, Wall } from "@/model/types"
+import type { Unit } from "@/model/types"
 import { applyCalibration } from "@/model/calibration"
 import { loadProject } from "@/store/library"
 import { useProject } from "@/store/projectStore"
@@ -35,47 +32,7 @@ const VISIBLE_CM = 1000
 
 type Load = "loading" | "missing" | "ready"
 
-const FALLBACK_THICKNESS = 15
 const SET_SCALE = "Set the scale: tap two points with a known distance"
-
-const Layers = memo(function Layers({
-  walls,
-  openings,
-  objects,
-  overrides,
-  selection,
-  unit,
-  zoom,
-  showDims,
-}: {
-  walls: Wall[]
-  openings: Opening[]
-  objects: Obj[]
-  overrides?: Record<string, Partial<Obj>>
-  selection: string[]
-  unit: Unit
-  zoom: number
-  showDims: boolean
-}) {
-  return (
-    <>
-      <WallView walls={walls} openings={openings} selection={selection} zoom={zoom} />
-      <OpeningView openings={openings} walls={walls} unit={unit} zoom={zoom} showDims={showDims} selection={selection} />
-      <ObjectView objects={objects} zoom={zoom} overrides={overrides} />
-      {showDims &&
-        walls.map((w) => (
-          <DimensionLabel
-            key={w.id}
-            a={w.a}
-            b={w.b}
-            unit={unit}
-            zoom={zoom}
-            offsetCm={(w.thickness || FALLBACK_THICKNESS) / 2}
-          />
-        ))}
-    </>
-  )
-})
 
 function initialCamera(w: number, h: number): Camera {
   const zoom = Math.min(w, h) / VISIBLE_CM
@@ -284,7 +241,6 @@ function EditorBody({ id }: { id: string }) {
   const overrides = handler.overrides?.()
   const scene = handler.scene?.()
   const walls = scene?.walls ?? project.walls
-  const openings = scene?.openings ?? project.openings
   const selected = tool === "select" && selection.length === 1 ? project.objects.find((o) => o.id === selection[0]) : undefined
   const selectedShown = selected && overrides?.[selected.id] ? { ...selected, ...overrides[selected.id] } : selected
 
@@ -336,17 +292,22 @@ function EditorBody({ id }: { id: string }) {
       <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         <div ref={area} className="relative min-h-0 min-w-0 flex-1">
           {camera && (
-          <Viewport
+          <SceneView
+            project={project}
             camera={camera}
             onCamera={setCamera}
             onPointer={onPointer}
-            underlay={project.background && <BackgroundView background={handler.background?.() ?? project.background} onImageError={() => toast.error("Couldn't display the plan image")} />}
+            showDimensions={showDims}
+            overrides={overrides}
+            selection={selection}
+            scene={scene}
+            background={handler.background?.()}
+            onImageError={() => toast.error("Couldn't display the plan image")}
           >
-            <Layers walls={walls} openings={openings} objects={project.objects} overrides={overrides} selection={selection} unit={project.unit} zoom={camera.zoom} showDims={showDims} />
             {selectedShown && <SelectionHandles obj={selectedShown} zoom={camera.zoom} />}
             {selectedWall && <WallHandles wall={selectedWall} zoom={camera.zoom} />}
             {handler.preview?.(makeCtx())}
-          </Viewport>
+          </SceneView>
           )}
           {hint && tool === "calibrate" && (
             <div role="status" className="absolute inset-x-3 top-3 flex items-center gap-1 rounded-lg border bg-background/95 pl-3 text-sm shadow">
