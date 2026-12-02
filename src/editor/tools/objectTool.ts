@@ -1,5 +1,4 @@
-import { GRID, snapObjectToWallFaces } from "@/canvas/objectGeometry"
-import { snapPoint } from "@/model/geometry"
+import { GRID, placeObjectSnapped } from "@/canvas/objectGeometry"
 import type { Obj } from "@/model/types"
 import type { ToolHandler } from "../useTool"
 import { tapGesture } from "./tapGesture"
@@ -16,9 +15,8 @@ const DEFAULT_SIZE: Record<Obj["kind"], { w: number; h: number }> = {
 export function objectTool(kind: Obj["kind"]): ToolHandler {
   return tapGesture((world, ctx) => {
     const snapOn = ctx.snap !== false
-    const at = snapPoint(world, { grid: snapOn ? GRID : 0, walls: [], threshold: 0 })
     const size = DEFAULT_SIZE[kind]
-    const { x, y } = snapOn ? snapObjectToWallFaces({ kind, ...at, ...size, rotation: 0 }, ctx.project.walls, SNAP_PX / ctx.camera.zoom) : at
+    const { x, y } = snapOn ? placeObjectSnapped({ kind, ...world, ...size, rotation: 0 }, ctx.project.walls, SNAP_PX / ctx.camera.zoom, GRID) : world
     const id = crypto.randomUUID()
     const color = OBJECT_PALETTE[ctx.project.objects.length % OBJECT_PALETTE.length]
     ctx.actions.addObject({ id, kind, x, y, ...size, rotation: 0, color })

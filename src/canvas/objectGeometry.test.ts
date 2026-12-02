@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Obj, Wall } from "@/model/types"
-import { hitObject, hitTopmost, hitHandle, resizeCursor, resizeObject, resizeObjectSnapped, rotateObject, snapObjectToWallFaces, snapPointToWallFaces, toLocal, worldHandles } from "./objectGeometry"
+import { hitObject, hitTopmost, hitHandle, resizeCursor, resizeObject, moveObjectSnapped, placeObjectSnapped, resizeObjectSnapped, rotateObject, snapObjectToWallFaces, snapPointToWallFaces, toLocal, worldHandles } from "./objectGeometry"
 
 const corner = (o: Obj, lx: number, ly: number) => {
   const a = (o.rotation * Math.PI) / 180
@@ -146,5 +146,33 @@ describe("resizeCursor", () => {
     expect(resizeCursor(45)).toBe("ns-resize")
     expect(resizeCursor(90)).toBe("nesw-resize")
     expect(resizeCursor(135)).toBe("ew-resize")
+  })
+})
+
+describe("flush snapping when zoomed in (small cm threshold)", () => {
+  const w: Wall = { id: "w", a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, thickness: 15, color: "#999" }
+  const o: Obj = { id: "o", kind: "block", x: 150, y: 200, w: 100, h: 60, rotation: 0, color: "#fff" }
+  // face at y = 7.5, half-height 30 -> flush centre y = 37.5, which is 2.5cm from the grid value (40)
+
+  it("moves flush even though grid rounding would land outside the threshold", () => {
+    const r = moveObjectSnapped(o, { x: 0, y: 38 - 200 }, [w], 1)
+    expect(r.y).toBeCloseTo(37.5)
+    expect(r.x).toBeCloseTo(150)
+  })
+
+  it("places flush at high zoom", () => {
+    const r = placeObjectSnapped({ kind: "block", x: 153, y: 38, w: 100, h: 60, rotation: 0 }, [w], 1)
+    expect(r.y).toBeCloseTo(37.5)
+    expect(r.x).toBe(150)
+  })
+
+  it("resize pulls flush at high zoom while the other axis stays on the grid", () => {
+    const b: Obj = { ...o, x: 50, y: -100, h: 60 }
+    const r = resizeObjectSnapped(b, { x: 103, y: -7.5 - 0.4 }, [w], 1)
+    near(worldHandles({ ...b, ...r }, 1).resize, { x: 100, y: -7.5 })
+  })
+
+  it("falls back to the grid when no wall is near", () => {
+    expect(moveObjectSnapped(o, { x: 3, y: 3 }, [w], 1)).toEqual({ x: 150, y: 200 })
   })
 })

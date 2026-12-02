@@ -148,17 +148,34 @@ export function snapPointToWallFaces(p: Vec2, walls: Wall[], threshold: number):
   return best ? { x: p.x + best.shift.x, y: p.y + best.shift.y } : null
 }
 
+/** Per axis: a wall-face snap wins over the grid, otherwise the grid value is used. */
+const pickAxis = (raw: number, flushed: number, gridded: number) => (Math.abs(flushed - raw) > 1e-9 ? flushed : gridded)
+
+/**
+ * Flush snapping is judged from the pointer position, not the grid-rounded one: rounding to the
+ * grid can move the object further from the wall than the (screen-sized) threshold, which made
+ * snapping fail when zoomed in.
+ */
 export function moveObjectSnapped(o: Obj, delta: Vec2, walls: Wall[], threshold: number, grid = GRID): Pick<Obj, "x" | "y"> {
-  const m = moveObject(o, delta, grid)
-  return snapObjectToWallFaces({ ...o, ...m }, walls, threshold)
+  const raw = { x: o.x + delta.x, y: o.y + delta.y }
+  const gridded = moveObject(o, delta, grid)
+  const flushed = snapObjectToWallFaces({ ...o, ...raw }, walls, threshold)
+  return { x: pickAxis(raw.x, flushed.x, gridded.x), y: pickAxis(raw.y, flushed.y, gridded.y) }
 }
 
-/** Grid-snaps the dragged corner, then pulls it flush onto a wall face if one is close. */
+/** Grid-snaps the dragged corner, but pulls it flush onto a wall face when the pointer is near one. */
 export function resizeObjectSnapped(o: Obj, p: Vec2, walls: Wall[], threshold: number, grid = GRID): Pick<Obj, "x" | "y" | "w" | "h"> {
   const r = resizeObject(o, p, grid)
-  const corner = worldHandles({ ...o, ...r }, 1).resize
-  const flush = snapPointToWallFaces(corner, walls, threshold)
-  return flush ? resizeObject(o, flush, 0) : r
+  const flush = snapPointToWallFaces(p, walls, threshold)
+  if (!flush) return r
+  const gridded = worldHandles({ ...o, ...r }, 1).resize
+  return resizeObject(o, { x: pickAxis(p.x, flush.x, gridded.x), y: pickAxis(p.y, flush.y, gridded.y) }, 0)
+}
+
+/** Grid-snapped placement that still lands flush against a nearby wall face. */
+export function placeObjectSnapped(o: Box, walls: Wall[], threshold: number, grid = GRID): Vec2 {
+  const flushed = snapObjectToWallFaces(o, walls, threshold)
+  return { x: pickAxis(o.x, flushed.x, snap(o.x, grid)), y: pickAxis(o.y, flushed.y, snap(o.y, grid)) }
 }
 
 export function resizeCursor(rotation: number): string {
