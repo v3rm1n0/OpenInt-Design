@@ -13,7 +13,7 @@ function Lines({ id, camera, cm, stroke, opacity }: { id: string; camera: Camera
     <>
       <pattern id={id} width={s} height={s} x={mod(-camera.x * camera.zoom)} y={mod(-camera.y * camera.zoom)} patternUnits="userSpaceOnUse">
         <path
-          d={`M 0 0 H ${s} M 0 0 V ${s}`}
+          d={`M 0 0.5 H ${s} M 0.5 0 V ${s}`}
           fill="none"
           stroke={stroke}
           strokeOpacity={opacity}

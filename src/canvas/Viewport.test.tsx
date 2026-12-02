@@ -102,4 +102,106 @@ describe("Viewport", () => {
     fireEvent.wheel(container.querySelector("svg")!, { deltaY: -100, clientX: 100, clientY: 100 })
     expect(cam.zoom).toBeGreaterThan(1)
   })
+
+  describe("stale pointers", () => {
+    const setup = () => {
+      const events: ViewportPointerEvent[] = []
+      const utils = render(
+        <Harness
+          onPointer={(e) => {
+            events.push(e)
+            return true
+          }}
+          onCam={() => {}}
+        />,
+      )
+      return { events, svg: utils.container.querySelector("svg")!, ...utils }
+    }
+
+    it("lostpointercapture ends the pointer so the next down reaches the tool", () => {
+      const { events, svg } = setup()
+      fireEvent.pointerDown(svg, ptr(1, 10, 10))
+      fireEvent.lostPointerCapture(svg, ptr(1, 10, 10))
+      expect(events.at(-1)).toMatchObject({ type: "up", cancelled: true })
+      fireEvent.pointerDown(svg, ptr(2, 20, 20))
+      expect(events.at(-1)).toMatchObject({ type: "down", pointerId: 2 })
+    })
+
+    it("pointercancel ends the pointer with cancelled", () => {
+      const { events, svg } = setup()
+      fireEvent.pointerDown(svg, ptr(1, 10, 10))
+      fireEvent.pointerCancel(svg, ptr(1, 10, 10))
+      expect(events.at(-1)).toMatchObject({ type: "up", cancelled: true })
+      fireEvent.pointerDown(svg, ptr(2, 20, 20))
+      expect(events.at(-1)).toMatchObject({ type: "down", pointerId: 2 })
+    })
+
+    it("window blur cancels in-progress gestures", () => {
+      const { events, svg } = setup()
+      fireEvent.pointerDown(svg, ptr(1, 10, 10))
+      fireEvent.blur(window)
+      expect(events.at(-1)).toMatchObject({ type: "up", cancelled: true })
+      fireEvent.pointerDown(svg, ptr(2, 20, 20))
+      expect(events.at(-1)).toMatchObject({ type: "down", pointerId: 2 })
+    })
+
+    it("unmount mid-gesture cancels the tool gesture", () => {
+      const { events, svg, unmount } = setup()
+      fireEvent.pointerDown(svg, ptr(1, 10, 10))
+      unmount()
+      expect(events.at(-1)).toMatchObject({ type: "up", cancelled: true })
+    })
+
+    it("pinch-start cancel passes a copy of the position", () => {
+      const { events, svg } = setup()
+      fireEvent.pointerDown(svg, ptr(1, 10, 10))
+      fireEvent.pointerDown(svg, ptr(2, 50, 10))
+      const up = events.at(-1)!
+      fireEvent.pointerMove(svg, ptr(1, 0, 0))
+      expect(up.screen).toEqual({ x: 10, y: 10 })
+    })
+  })
+
+  it("middle and right mouse buttons pan without reaching the tool", () => {
+    for (const button of [1, 2]) {
+      const onPointer = vi.fn(() => true)
+      let cam: Camera = { x: 0, y: 0, zoom: 1 }
+      const { container, unmount } = render(<Harness onPointer={onPointer} onCam={(c) => (cam = c)} />)
+      const svg = container.querySelector("svg")!
+      const m = { ...ptr(1, 10, 10, "mouse"), button }
+      fireEvent.pointerDown(svg, m)
+      fireEvent.pointerMove(svg, { ...m, clientX: 40 })
+      fireEvent.pointerUp(svg, { ...m, clientX: 40 })
+      expect(onPointer).not.toHaveBeenCalled()
+      expect(cam.x).toBeCloseTo(-30)
+      unmount()
+    }
+  })
+
+  it("a third finger does not break the pinch", () => {
+    let cam: Camera = { x: 0, y: 0, zoom: 1 }
+    const { container } = render(<Harness onPointer={() => true} onCam={(c) => (cam = c)} />)
+    const svg = container.querySelector("svg")!
+    fireEvent.pointerDown(svg, ptr(1, 100, 100))
+    fireEvent.pointerDown(svg, ptr(2, 200, 100))
+    fireEvent.pointerDown(svg, ptr(3, 400, 400))
+    fireEvent.pointerMove(svg, ptr(3, 420, 420))
+    expect(cam.zoom).toBe(1)
+    fireEvent.pointerMove(svg, ptr(2, 300, 100))
+    expect(cam.zoom).toBeGreaterThan(1)
+    const z = cam.zoom
+    fireEvent.pointerUp(svg, ptr(3, 420, 420))
+    fireEvent.pointerMove(svg, ptr(2, 400, 100))
+    expect(cam.zoom).toBeGreaterThan(z)
+    expect(Number.isFinite(cam.x)).toBe(true)
+  })
+
+  it("wheel honours deltaMode lines", () => {
+    const zooms: number[] = []
+    const { container } = render(<Harness onPointer={() => {}} onCam={(c) => zooms.push(c.zoom)} />)
+    const svg = container.querySelector("svg")!
+    fireEvent.wheel(svg, { deltaY: -3, deltaMode: 0 })
+    fireEvent.wheel(svg, { deltaY: -3, deltaMode: 1 })
+    expect(zooms[1]).toBeGreaterThan(zooms[0] * 1.05)
+  })
 })

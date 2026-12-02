@@ -64,7 +64,7 @@ export function useGestures(ref: RefObject<SVGSVGElement | null>, opts: GestureO
     const map = pointers.current
     if (map.size >= 1) {
       for (const [id, t] of map) {
-        if (t.mode === "tool") emit("up", id, t, true)
+        if (t.mode === "tool") emit("up", id, { x: t.x, y: t.y }, true)
         t.mode = "pan"
       }
       map.set(e.pointerId, { ...p, mode: "pan" })
@@ -110,12 +110,20 @@ export function useGestures(ref: RefObject<SVGSVGElement | null>, opts: GestureO
     if (t.mode === "tool") emit("up", e.pointerId, local(e), cancelled)
   }
 
+  const cancelAll = () => {
+    for (const [id, t] of pointers.current) {
+      if (t.mode === "tool") emit("up", id, { x: t.x, y: t.y }, true)
+    }
+    pointers.current.clear()
+  }
+
   useEffect(() => {
     const el = ref.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
-      const k = e.ctrlKey ? 0.01 : 0.002
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1
+      const k = (e.ctrlKey ? 0.01 : 0.002) * unit
       const r = el.getBoundingClientRect()
       const pt = { x: e.clientX - r.left, y: e.clientY - r.top }
       setCamera(zoomAt(camRef.current, pt, Math.exp(-e.deltaY * k)))
@@ -123,7 +131,10 @@ export function useGestures(ref: RefObject<SVGSVGElement | null>, opts: GestureO
     const onContext = (e: Event) => e.preventDefault()
     el.addEventListener("wheel", onWheel, { passive: false })
     el.addEventListener("contextmenu", onContext)
+    window.addEventListener("blur", cancelAll)
     return () => {
+      cancelAll()
+      window.removeEventListener("blur", cancelAll)
       el.removeEventListener("wheel", onWheel)
       el.removeEventListener("contextmenu", onContext)
     }
@@ -135,5 +146,6 @@ export function useGestures(ref: RefObject<SVGSVGElement | null>, opts: GestureO
     onPointerMove,
     onPointerUp: (e: React.PointerEvent<SVGSVGElement>) => end(e, false),
     onPointerCancel: (e: React.PointerEvent<SVGSVGElement>) => end(e, true),
+    onLostPointerCapture: (e: React.PointerEvent<SVGSVGElement>) => end(e, true),
   }
 }
