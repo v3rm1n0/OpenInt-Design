@@ -36,6 +36,24 @@ describe("prepareImage", () => {
     expect(d.calls).toHaveLength(0)
   })
 
+  it("re-encodes an image within the size limit whose bytes exceed the cap", async () => {
+    const d = deps({ width: 3000, height: 2000 }, (t, q) => bytesUrl(t, q! > 0.8 ? 7e6 : 2e6))
+    const src = bytesUrl("image/png", 8e6)
+    const r = await prepareImage(src, "image/png", d)
+    expect(d.calls.map((c) => c[0])).toEqual(["image/jpeg", "image/jpeg"])
+    expect(r.factor).toBe(1)
+    expect(r.dataUrl).not.toBe(src)
+  })
+
+  it("shrinks further when quality alone cannot get an oversized image under the cap", async () => {
+    const d = deps({ width: 3000, height: 2000 }, (_t) => bytesUrl("image/jpeg", 7e6))
+    await expect(prepareImage(bytesUrl("image/jpeg", 9e6), "image/jpeg", d)).rejects.toThrow(/too large/)
+    const ok = deps({ width: 3000, height: 2000 }, () => "")
+    ok.encode = (_h, w, _h2, type) => (w < 3000 ? bytesUrl(type, 1e6) : bytesUrl(type, 7e6))
+    const r = await prepareImage(bytesUrl("image/jpeg", 9e6), "image/jpeg", ok)
+    expect(r.factor).toBe(0.75)
+  })
+
   it("downscales photos to JPEG 0.85", async () => {
     const d = deps({ width: 8192, height: 4096 }, (t) => `data:${t};base64,AAAA`)
     const r = await prepareImage("data:image/jpeg;base64,AAAA", "image/jpeg", d)

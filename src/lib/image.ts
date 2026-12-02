@@ -63,20 +63,21 @@ export const browserDeps: ImageDeps = {
 const valid = (url: string) => url.startsWith("data:image/") && url.length > "data:image/png;base64,".length
 
 /**
- * Downscales images whose long side exceeds MAX_SIDE. `factor` is the scale applied (1 = untouched);
+ * Downscales images whose long side exceeds MAX_SIDE, or whose encoded size exceeds the byte cap. `factor` is the scale applied (1 = untouched);
  * callers that already know a pxPerCm must multiply it by `factor`.
  */
 export async function prepareImage(src: string, mime: string, deps: ImageDeps = browserDeps): Promise<{ dataUrl: string; factor: number }> {
   const img = await deps.load(src)
   try {
     const base = targetSize(img.width, img.height)
-    if (base.factor === 1) return { dataUrl: src, factor: 1 }
+    if (base.factor === 1 && approxBytes(src) <= MAX_BYTES) return { dataUrl: src, factor: 1 }
     const encode = (w: number, h: number, type: string, q?: number) => {
       const out = deps.encode(img.handle, w, h, type, q)
       if (!valid(out)) throw new ImageError("Couldn't convert that image. Try another file.")
       return out
     }
-    if (mime === "image/png") {
+    // Re-encoding a PNG at its own size would not make it smaller, so oversized PNGs go straight to JPEG.
+    if (mime === "image/png" && base.factor < 1) {
       const png = encode(base.width, base.height, "image/png")
       if (approxBytes(png) <= MAX_BYTES) return { dataUrl: png, factor: base.factor }
     }
