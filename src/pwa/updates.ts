@@ -1,5 +1,9 @@
 import { toast } from "sonner"
 
+export function canRegisterServiceWorker(isDev: boolean, nav: { serviceWorker?: unknown }) {
+  return !isDev && "serviceWorker" in nav
+}
+
 let offlineAnnounced = false
 
 export function notifyOfflineReady() {

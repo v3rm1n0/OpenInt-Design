@@ -23,8 +23,16 @@ describe("pwa update toasts", () => {
     notifyUpdateAvailable(reload)
     const opts = toast.mock.calls[0][1]
     expect(toast.mock.calls[0][0]).toBe("New version available")
+    expect(opts.duration).toBe(Infinity)
     expect(opts.action.label).toBe("Reload")
     opts.action.onClick()
     expect(reload).toHaveBeenCalled()
+  })
+
+  it("only registers outside dev and where service workers exist", async () => {
+    const { canRegisterServiceWorker } = await import("./updates")
+    expect(canRegisterServiceWorker(false, { serviceWorker: {} })).toBe(true)
+    expect(canRegisterServiceWorker(true, { serviceWorker: {} })).toBe(false)
+    expect(canRegisterServiceWorker(false, {})).toBe(false)
   })
 })
