@@ -337,7 +337,7 @@ function EditorBody({ id }: { id: string }) {
               <DropdownMenuLabel>Units</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={project.unit} onValueChange={(u) => setUnit(u as Unit)}>
                 {UNITS.map((u) => (
-                  <DropdownMenuRadioItem key={u} value={u} className="min-h-11 md:min-h-8">
+                  <DropdownMenuRadioItem key={u} value={u} disabled={is3d} className="min-h-11 md:min-h-8">
                     {UNIT_LABEL[u]}
                   </DropdownMenuRadioItem>
                 ))}

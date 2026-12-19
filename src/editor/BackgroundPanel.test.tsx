@@ -148,4 +148,20 @@ describe("plan editor", () => {
     expect(useProject.getState().project!.background).toBeUndefined()
     expect(screen.queryByRole("region", { name: "Floor plan" })).toBeNull()
   })
+
+  it("makes the opacity slider inert in 3D", async () => {
+    const p = planProject()
+    p.background!.pxPerCm = 2
+    await saveProject(p)
+    render(<Editor id={p.id} />)
+    const thumb = await waitFor(() => document.querySelector("[data-slot=slider-thumb] input, input[type=range]") as HTMLInputElement || Promise.reject(new Error("no thumb")))
+    await userEvent.click(screen.getByRole("button", { name: "3D view" }))
+    expect(thumb).toBeDisabled()
+    expect(document.querySelector("[data-slot=slider]")).toHaveAttribute("data-disabled")
+    await userEvent.click(thumb)
+    await userEvent.keyboard("{ArrowRight}")
+    expect(useProject.getState().project!.background!.opacity).toBe(0.5)
+    await userEvent.click(screen.getByRole("button", { name: "3D view" }))
+    expect(thumb).toBeEnabled()
+  })
 })

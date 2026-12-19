@@ -7,6 +7,7 @@ import { ImageError, prepareImage } from "@/lib/image"
 import { readAsDataUrl, checkImageFile } from "@/pages/createProject"
 import type { Background } from "@/model/types"
 import { useProject } from "@/store/projectStore"
+import { useEditorUi } from "./editorUi"
 import type { Tool } from "./useTool"
 
 const MIN_OPACITY = 0.1
@@ -77,12 +78,14 @@ export function BackgroundPanel({ background: bg, tool, onTool, onReplaced }: { 
   }
 
   const row = "w-full justify-start"
+  const is3d = useEditorUi((s) => s.view === "3d")
   return (
     <section aria-label="Floor plan" className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
         <Label htmlFor="plan-opacity">Opacity</Label>
         <Slider
           id="plan-opacity"
+          disabled={is3d}
           aria-label="Plan opacity"
           min={MIN_OPACITY}
           max={1}
