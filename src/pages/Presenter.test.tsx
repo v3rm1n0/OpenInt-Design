@@ -273,6 +273,19 @@ describe("Presenter", () => {
     expect(screen.getByText("Fresh edit")).toBeInTheDocument()
   })
 
+  it("closes the options panel state when entering 3D and keeps the empty hint visible", async () => {
+    const user = userEvent.setup()
+    const p = createProject("Empty", "scratch")
+    await saveProject(p)
+    render(<Presenter id={p.id} />)
+    await screen.findByText(/Nothing to present yet/)
+    await openOptions(user)
+    expect(screen.getByRole("button", { name: "View options" })).toHaveAttribute("aria-expanded", "true")
+    await user.click(screen.getByRole("button", { name: "3D view" }))
+    expect(screen.getByRole("button", { name: "View options" })).toHaveAttribute("aria-expanded", "false")
+    expect(screen.getByText(/Nothing to present yet/)).toBeInTheDocument()
+  })
+
   it("shows the 3D scene in place of the plan, hides plan options and remembers the choice", async () => {
     const user = userEvent.setup()
     const p = await stored()
@@ -282,8 +295,9 @@ describe("Presenter", () => {
     expect(screen.getByTestId("scene3d")).toBeInTheDocument()
     expect(screen.queryAllByTestId("wall")).toHaveLength(0)
     expect(screen.getByRole("button", { name: "Fit" })).toBeDisabled()
-    await openOptions(user)
-    expect(screen.queryByRole("button", { name: "Dimensions" })).toBeNull()
+    const opts = screen.getByRole("button", { name: "View options" })
+    expect(opts).toBeDisabled()
+    expect(opts).toHaveAttribute("aria-expanded", "false")
     unmount()
     render(<Presenter id={p.id} />)
     expect(await screen.findByTestId("scene3d")).toBeInTheDocument()

@@ -211,7 +211,7 @@ function PresenterBody({ project }: { project: Project }) {
             showRooms={options.rooms}
           />
         )}
-        {empty && !options.view3d && (
+        {empty && (
           <p className="pointer-events-none absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-sm text-muted-foreground">
             Nothing to present yet — open the editor
           </p>
@@ -245,7 +245,7 @@ function PresenterBody({ project }: { project: Project }) {
             )}
             <ThemeToggle />
             <Hint label="View options">
-              <Button variant="ghost" size="icon-touch" aria-label="View options" aria-expanded={optionsOpen} onClick={() => setOptionsOpen((v) => !v)}>
+              <Button variant="ghost" size="icon-touch" aria-label="View options" aria-expanded={optionsOpen && !options.view3d} disabled={options.view3d} onClick={() => setOptionsOpen((v) => !v)}>
                 <SlidersHorizontal />
               </Button>
             </Hint>
