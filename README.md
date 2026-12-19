@@ -11,6 +11,7 @@ OpenInt Design is a mobile-first web app for sketching floor plans and laying ou
 - Metric and imperial units
 - Undo and redo
 - Presentation view
+- 3D view
 - Export and import of projects as files or strings
 - Works offline after the first visit
 
