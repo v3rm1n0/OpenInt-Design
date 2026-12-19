@@ -4,7 +4,7 @@ import type { ViewportPointerEvent } from "@/canvas/Viewport"
 import type { Background, Obj, Opening, Project, Wall } from "@/model/types"
 import type { useProject } from "@/store/projectStore"
 
-export type Tool = "select" | "wall" | "door" | "window" | "walkway" | "block" | "circle" | "label" | "calibrate" | "moveBg"
+export type Tool = "select" | "wall" | "door" | "window" | "walkway" | "block" | "circle" | "pane" | "label" | "calibrate" | "moveBg"
 
 export interface ToolCtx {
   project: Project

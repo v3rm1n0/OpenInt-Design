@@ -13,6 +13,8 @@ export interface Wall {
   height?: number;
   color: string;
   label?: string;
+  /** Storey index, 0 = ground; absent means 0. */
+  level?: number;
 }
 
 export interface Opening {
@@ -28,7 +30,8 @@ export interface Opening {
 
 export interface Obj {
   id: string;
-  kind: "block" | "circle";
+  /** A pane is a flat floor surface: drawn beneath walls in 2D and as a thin slab on the ground in 3D. */
+  kind: "block" | "circle" | "pane";
   x: number;
   y: number;
   w: number;
@@ -37,6 +40,7 @@ export interface Obj {
   height?: number;
   color: string;
   label?: string;
+  level?: number;
 }
 
 export interface Background {
@@ -57,4 +61,6 @@ export interface Project {
   walls: Wall[];
   openings: Opening[];
   objects: Obj[];
+  /** Number of storeys; absent means 1. */
+  levels?: number;
 }

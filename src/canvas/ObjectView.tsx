@@ -12,6 +12,8 @@ const ObjectItem = memo(function ObjectItem({ obj: o, zoom, showLabel }: { obj: 
       <g transform={`translate(${o.x} ${o.y}) rotate(${o.rotation})`}>
         {o.kind === "circle" ? (
           <ellipse rx={o.w / 2} ry={o.h / 2} fill={safeColor(o.color)} {...STROKE} />
+        ) : o.kind === "pane" ? (
+          <rect x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} fill={safeColor(o.color)} fillOpacity={0.55} {...STROKE} strokeDasharray="4 3" />
         ) : (
           <rect x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} fill={safeColor(o.color)} {...STROKE} />
         )}

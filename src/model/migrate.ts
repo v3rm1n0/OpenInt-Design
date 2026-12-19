@@ -1,5 +1,6 @@
 import { ImportError } from "./errors";
 import { clampOpening } from "./geometry";
+import { MAX_LEVELS } from "./levels";
 import type { Obj, Opening, Project, Wall } from "./types";
 
 type Rec = Record<string, unknown>;
@@ -82,6 +83,18 @@ export function migrate(raw: unknown): Project {
     throw new ImportError("Invalid project.unit");
   }
 
+  let levels: number | undefined;
+  if (raw.levels !== undefined) {
+    num(raw, "levels", "project");
+    levels = Math.min(MAX_LEVELS, Math.max(1, Math.floor(raw.levels as number)));
+  }
+  // Out-of-range storeys from hand-edited files fall back to the nearest valid one.
+  const levelOf = (e: Rec): number | undefined => {
+    const n = typeof e.level === "number" && Number.isFinite(e.level) ? Math.floor(e.level) : 0;
+    const clamped = Math.min((levels ?? 1) - 1, Math.max(0, n));
+    return clamped > 0 ? clamped : undefined;
+  };
+
   const walls = list(raw, "walls");
   walls.forEach((w, i) => {
     const where = `walls[${i}]`;
@@ -118,7 +131,7 @@ export function migrate(raw: unknown): Project {
     str(o, "id", where);
     color(o, where);
     text(o, "label", where, true);
-    if (o.kind !== "block" && o.kind !== "circle") throw new ImportError(`Invalid ${where}.kind`);
+    if (o.kind !== "block" && o.kind !== "circle" && o.kind !== "pane") throw new ImportError(`Invalid ${where}.kind`);
     for (const k of ["x", "y", "rotation"]) num(o, k, where);
     for (const k of ["w", "h"]) range(o, k, where, MAX_SIZE);
     num(o, "height", where, true);
@@ -152,6 +165,7 @@ export function migrate(raw: unknown): Project {
       height: w.height as number | undefined,
       color: w.color as string,
       label: w.label as string | undefined,
+      level: levelOf(w),
     });
   });
   const wallById = new Map(outWalls.map((w) => [w.id, w]));
@@ -187,6 +201,7 @@ export function migrate(raw: unknown): Project {
       height: o.height as number | undefined,
       color: o.color as string,
       label: o.label as string | undefined,
+      level: levelOf(o),
     }),
   );
 
@@ -207,5 +222,6 @@ export function migrate(raw: unknown): Project {
     walls: outWalls,
     openings: outOpenings,
     objects: outObjects,
+    levels: levels && levels > 1 ? levels : undefined,
   });
 }

@@ -1,4 +1,4 @@
-import { AppWindow, Box, Circle, Image as ImageIcon, DoorOpen, MousePointer2, MoveHorizontal, PenLine, Redo2, Square, Tag, Trash2, Undo2, type LucideIcon } from "lucide-react"
+import { AppWindow, Box, Circle, Image as ImageIcon, SquareDashed, DoorOpen, MousePointer2, MoveHorizontal, PenLine, Redo2, Square, Tag, Trash2, Undo2, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { Toggle } from "@/components/ui/toggle"
@@ -13,6 +13,7 @@ export const TOOL_BUTTONS: { tool: Tool; label: string; icon: LucideIcon }[] = [
   { tool: "walkway", label: "Walkway", icon: MoveHorizontal },
   { tool: "block", label: "Furniture", icon: Square },
   { tool: "circle", label: "Circle", icon: Circle },
+  { tool: "pane", label: "Floor", icon: SquareDashed },
   { tool: "label", label: "Label", icon: Tag },
 ]
 

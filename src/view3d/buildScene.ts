@@ -2,6 +2,7 @@ import * as THREE from "three"
 import { safeColor } from "../lib/safeColor"
 import { clampOpening } from "../model/geometry"
 import { DEFAULTS, openingHeight, openingSill } from "../model/defaults"
+import { levelCount, levelElevation, projectAtLevel } from "../model/levels"
 import type { Obj, Project, Vec2, Wall } from "../model/types"
 
 const M = 0.01
@@ -79,7 +80,19 @@ function buildWall(project: Project, w: Wall): THREE.Group | null {
   return g
 }
 
+const PANE_THICKNESS = 2
+
+function buildPane(o: Obj): THREE.Mesh {
+  const mat = new THREE.MeshStandardMaterial({ color: safeColor(o.color) })
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(o.w * M, PANE_THICKNESS * M, o.h * M), mat)
+  mesh.name = `obj:${o.id}`
+  mesh.position.set(o.x * M, (PANE_THICKNESS / 2) * M, o.y * M)
+  mesh.rotation.y = (-o.rotation * Math.PI) / 180
+  return mesh
+}
+
 function buildObject(o: Obj): THREE.Mesh {
+  if (o.kind === "pane") return buildPane(o)
   const height = (o.height ?? DEFAULTS.object) * M
   const mat = new THREE.MeshStandardMaterial({ color: safeColor(o.color) })
   let mesh: THREE.Mesh
@@ -97,11 +110,18 @@ function buildObject(o: Obj): THREE.Mesh {
 
 export function buildScene(project: Project): { group: THREE.Group; bounds: { min: Vec2; max: Vec2 } | null } {
   const group = new THREE.Group()
-  for (const w of project.walls) {
-    const g = buildWall(project, w)
-    if (g) group.add(g)
+  for (let n = 0; n < levelCount(project); n++) {
+    const storey = projectAtLevel(project, n)
+    const level = new THREE.Group()
+    level.name = `level:${n}`
+    level.position.y = levelElevation(project, n) * M
+    for (const w of storey.walls) {
+      const g = buildWall(storey, w)
+      if (g) level.add(g)
+    }
+    for (const o of storey.objects) level.add(buildObject(o))
+    if (level.children.length > 0) group.add(level)
   }
-  for (const o of project.objects) group.add(buildObject(o))
 
   if (group.children.length === 0) return { group, bounds: null }
   const box = new THREE.Box3().setFromObject(group)

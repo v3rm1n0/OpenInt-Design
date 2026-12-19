@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, Box, Maximize2, Minimize2, Scan, SlidersHorizontal } from "lucide-react"
 import { useImageSize } from "@/canvas/BackgroundView"
 import { SceneView } from "@/canvas/SceneView"
@@ -8,6 +8,8 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Toggle } from "@/components/ui/toggle"
 import { ThemeToggle } from "@/theme/ThemeToggle"
 import { LazyScene3D } from "@/view3d/LazyScene3D"
+import { useEditorUi } from "@/editor/editorUi"
+import { levelCount, projectAtLevel } from "@/model/levels"
 import type { Project } from "@/model/types"
 import { loadProject } from "@/store/library"
 import { useProject } from "@/store/projectStore"
@@ -161,6 +163,9 @@ function PresenterBody({ project }: { project: Project }) {
       return next
     })
 
+  const editedLevel = useEditorUi((s) => s.level)
+  const shown = useMemo(() => projectAtLevel(project, Math.min(editedLevel, levelCount(project) - 1)), [project, editedLevel])
+
   const empty = project.walls.length === 0 && project.objects.length === 0 && (!project.background || bgFailed)
 
   const toggles: { key: keyof Options; label: string; hint?: string; hidden?: boolean }[] = [
@@ -197,7 +202,7 @@ function PresenterBody({ project }: { project: Project }) {
         {options.view3d && <LazyScene3D project={project} />}
         {!options.view3d && camera && (
           <SceneView
-            project={project}
+            project={shown}
             camera={camera}
             onCamera={(c) => {
               moved.current = true

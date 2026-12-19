@@ -6,6 +6,8 @@ OpenInt Design is a mobile-first web app for sketching floor plans and laying ou
 
 - Walls with editable length, thickness and height
 - Doors, windows and walkways placed on walls
+- Several storeys, switched from the level stack at the bottom right of the canvas, stacked in the 3D view
+- Floor panes: flat rectangles on the ground for rugs, tiles or zones
 - Rectangular and circular blocks with labels, colour and height
 - Optional background image (floor plan photo) with scale calibration
 - Metric and imperial units

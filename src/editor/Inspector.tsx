@@ -6,6 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { DEFAULTS, openingHeight, openingSill } from "@/model/defaults"
 import { clampOpening, findRooms, wallLength } from "@/model/geometry"
+import { levelCount, projectAtLevel } from "@/model/levels"
 import type { Obj, Opening, Project, Wall } from "@/model/types"
 import { formatArea, formatLength } from "@/model/units"
 import { useProject } from "@/store/projectStore"
@@ -126,7 +127,9 @@ function ObjectPanel({ obj: o, project, labelRef }: { obj: Obj; project: Project
         </>
       )}
       <NumberField label="Rotation" suffix="°" value={o.rotation} onCommit={(deg) => updateObject(o.id, { rotation: ((deg % 360) + 360) % 360 })} />
-      <LengthField label="Height" unit={unit} optional placeholder={formatLength(DEFAULTS.object, unit)} value={o.height} onCommit={(height) => updateObject(o.id, { height })} />
+      {o.kind !== "pane" && (
+        <LengthField label="Height" unit={unit} optional placeholder={formatLength(DEFAULTS.object, unit)} value={o.height} onCommit={(height) => updateObject(o.id, { height })} />
+      )}
       <ColorField value={o.color} onCommit={(c) => setColor([o.id], c)} />
       <TextField label="Label" value={o.label} inputRef={labelRef} onCommit={(label) => updateObject(o.id, { label })} />
       <Actions />
@@ -152,7 +155,9 @@ export function Inspector({
   onReplaced,
   onAdded,
 }: { tool?: Tool; onTool?: (t: Tool) => void; onReplaced?: () => void; onAdded?: () => void } = {}) {
-  const project = useProject((s) => s.project)
+  const fullProject = useProject((s) => s.project)
+  const level = useEditorUi((s) => s.level)
+  const project = useMemo(() => (fullProject ? projectAtLevel(fullProject, Math.min(level, levelCount(fullProject) - 1)) : null), [fullProject, level])
   const selection = useProject((s) => s.selection)
   const focusToken = useEditorUi((s) => s.focusLabel)
   const planOpen = useEditorUi((s) => s.planOpen)
@@ -185,7 +190,7 @@ export function Inspector({
   if (selection.length > 1) title = `${selection.length} selected`
   else if (wall) title = `Wall · ${formatLength(wallLength(wall), project.unit)}`
   else if (opening) title = `${cap(opening.kind)} · ${formatLength(opening.width, project.unit)}`
-  else if (obj) title = `${obj.label || (obj.kind === "block" ? "Furniture" : cap(obj.kind))} · ${obj.kind === "circle" ? "⌀" : ""}${formatLength(obj.w, project.unit)}`
+  else if (obj) title = `${obj.label || (obj.kind === "block" ? "Furniture" : obj.kind === "pane" ? "Floor" : cap(obj.kind))} · ${obj.kind === "circle" ? "⌀" : ""}${formatLength(obj.w, project.unit)}`
 
   let body: React.ReactNode = <Summary project={project} />
   if (selection.length > 1) {

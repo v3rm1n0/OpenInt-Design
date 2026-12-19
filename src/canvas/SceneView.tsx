@@ -41,12 +41,15 @@ const Layers = memo(function Layers({
   showHeights: boolean
   showRooms: boolean
 }) {
+  const panes = useMemo(() => objects.filter((o) => o.kind === "pane"), [objects])
+  const furniture = useMemo(() => objects.filter((o) => o.kind !== "pane"), [objects])
   const rooms = useMemo(() => (showRooms ? roomLabels(walls) : []), [showRooms, walls])
   return (
     <>
+      <ObjectView objects={panes} zoom={zoom} overrides={overrides} showLabels={showLabels} />
       <WallView walls={walls} openings={openings} selection={selection} zoom={zoom} />
       <OpeningView openings={openings} walls={walls} unit={unit} zoom={zoom} showDims={showDims} selection={selection} />
-      <ObjectView objects={objects} zoom={zoom} overrides={overrides} showLabels={showLabels} />
+      <ObjectView objects={furniture} zoom={zoom} overrides={overrides} showLabels={showLabels} />
       {showDims &&
         walls.map((w) => (
           <DimensionLabel key={w.id} a={w.a} b={w.b} unit={unit} zoom={zoom} offsetCm={(w.thickness || FALLBACK_THICKNESS) / 2} />
@@ -121,6 +124,8 @@ export interface SceneViewProps {
   selection?: string[]
   /** Replaces the stored walls/openings while a tool previews a change. */
   scene?: { walls?: Wall[]; openings?: Opening[] }
+  /** A storey drawn faintly beneath the scene for reference; never interactive. */
+  ghost?: Project
   /** Replaces the stored background while it is being moved. */
   background?: Background
   onImageError?: () => void
@@ -144,6 +149,7 @@ export function SceneView({
   overrides,
   selection = NO_IDS,
   scene,
+  ghost,
   background,
   onImageError,
   children,
@@ -158,6 +164,22 @@ export function SceneView({
       readOnly={readOnly}
       underlay={showBackground && bg && <BackgroundView background={bg} onImageError={onImageError} />}
     >
+      {ghost && (
+        <g opacity={0.25} pointerEvents="none" data-testid="level-ghost">
+          <Layers
+            walls={ghost.walls}
+            openings={ghost.openings}
+            objects={ghost.objects}
+            selection={NO_IDS}
+            unit={ghost.unit}
+            zoom={camera.zoom}
+            showDims={false}
+            showLabels={false}
+            showHeights={false}
+            showRooms={false}
+          />
+        </g>
+      )}
       <Layers
         walls={scene?.walls ?? project.walls}
         openings={scene?.openings ?? project.openings}

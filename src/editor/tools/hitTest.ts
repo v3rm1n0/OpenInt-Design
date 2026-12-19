@@ -47,10 +47,14 @@ export function hitWalls(walls: Wall[], p: Vec2, zoom: number): Wall | undefined
 
 /** Objects first, then openings, then walls; later entries are drawn on top so they win. */
 export function hitScene(project: Project, p: Vec2, zoom: number): Hit | undefined {
-  const o = hitTopmost(project.objects, p, OBJECT_TOLERANCE_PX / zoom)
+  const tol = OBJECT_TOLERANCE_PX / zoom
+  const o = hitTopmost(project.objects.filter((x) => x.kind !== "pane"), p, tol)
   if (o) return { kind: "object", id: o.id }
   const op = hitOpenings(project, p, zoom)
   if (op) return { kind: "opening", id: op.id }
   const w = hitWalls(project.walls, p, zoom)
-  return w ? { kind: "wall", id: w.id } : undefined
+  if (w) return { kind: "wall", id: w.id }
+  // Panes lie on the ground beneath everything else, so they only catch what nothing above them did.
+  const pane = hitTopmost(project.objects.filter((x) => x.kind === "pane"), p, tol)
+  return pane ? { kind: "object", id: pane.id } : undefined
 }

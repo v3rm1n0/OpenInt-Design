@@ -12,6 +12,7 @@ import { NotFound } from "@/pages/ProjectPlaceholder"
 import { cn } from "@/lib/utils"
 import type { Unit } from "@/model/types"
 import { applyCalibration, calibrationFactor } from "@/model/calibration"
+import { levelCount, projectAtLevel } from "@/model/levels"
 import { Hint } from "@/components/Hint"
 import { StorageWarning } from "@/components/StorageWarning"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -35,6 +36,7 @@ import { useEditorUi } from "./editorUi"
 import { isCalibrationSkipped, skipCalibration } from "./calibrationSkip"
 import { CalibrateDialog } from "./CalibrateDialog"
 import { Inspector } from "./Inspector"
+import { LevelSwitcher } from "./LevelSwitcher"
 import { Toolbar } from "./Toolbar"
 import { backgroundMoveTool } from "./tools/backgroundMoveTool"
 import { calibrateTool, type CalibrationRequest } from "./tools/calibrateTool"
@@ -52,6 +54,7 @@ const TOOL_CURSOR: Partial<Record<Tool, string>> = {
   walkway: "crosshair",
   block: "crosshair",
   circle: "crosshair",
+  pane: "crosshair",
   calibrate: "crosshair",
   label: "pointer",
   moveBg: "move",
@@ -124,6 +127,14 @@ function EditorBody({ id }: { id: string }) {
   const view = useEditorUi((s) => s.view)
   const is3d = view === "3d"
   const imageSize = useImageSize(project?.background?.image)
+  const rawLevel = useEditorUi((s) => s.level)
+  const level = project ? Math.min(rawLevel, levelCount(project) - 1) : 0
+  // Undo can remove the storey being edited.
+  useEffect(() => {
+    if (level !== rawLevel) useEditorUi.getState().setLevel(level)
+  }, [level, rawLevel])
+  const levelProject = useMemo(() => (project ? projectAtLevel(project, level) : null), [project, level])
+  const ghost = useMemo(() => (project && level > 0 ? projectAtLevel(project, level - 1) : undefined), [project, level])
   const sizeRef = useRef(imageSize)
   sizeRef.current = imageSize
   const bgRef = useRef(project?.background)
@@ -143,6 +154,7 @@ function EditorBody({ id }: { id: string }) {
       walkway: openingTool("walkway"),
       block: objectTool("block"),
       circle: objectTool("circle"),
+      pane: objectTool("pane"),
       label: labelTool(),
       calibrate: calibrateTool({ onPrompt: setPending, getSize: () => sizeRef.current }),
       moveBg: backgroundMoveTool(),
@@ -285,7 +297,7 @@ function EditorBody({ id }: { id: string }) {
   }, [handler, undo, redo, deleteSelection])
 
   const makeCtx = (): ToolCtx => ({
-    project: useProject.getState().project!,
+    project: projectAtLevel(useProject.getState().project!, useEditorUi.getState().level),
     camera: camRef.current!,
     actions: useProject.getState(),
     setTool: changeTool,
@@ -300,12 +312,12 @@ function EditorBody({ id }: { id: string }) {
     return res
   }
 
-  if (!project || project.id !== id) return null
+  if (!project || !levelProject || project.id !== id) return null
 
   const overrides = handler.overrides?.()
   const scene = handler.scene?.()
-  const walls = scene?.walls ?? project.walls
-  const selected = tool === "select" && selection.length === 1 ? project.objects.find((o) => o.id === selection[0]) : undefined
+  const walls = scene?.walls ?? levelProject.walls
+  const selected = tool === "select" && selection.length === 1 ? levelProject.objects.find((o) => o.id === selection[0]) : undefined
   const selectedShown = selected && overrides?.[selected.id] ? { ...selected, ...overrides[selected.id] } : selected
 
   const selectedWall = tool === "select" && selection.length === 1 ? walls.find((w) => w.id === selection[0]) : undefined
@@ -361,7 +373,8 @@ function EditorBody({ id }: { id: string }) {
           {is3d && <LazyScene3D project={project} />}
           {!is3d && camera && (
           <SceneView
-            project={project}
+            project={levelProject}
+            ghost={ghost}
             camera={camera}
             onCamera={setCamera}
             onPointer={onPointer}
@@ -378,6 +391,7 @@ function EditorBody({ id }: { id: string }) {
             {handler.preview?.(makeCtx())}
           </SceneView>
           )}
+          <LevelSwitcher level={level} className="absolute right-3 bottom-3" />
           {!is3d && hint && tool === "calibrate" && (
             <Alert role="status" className="absolute inset-x-3 top-3 flex w-auto items-center gap-1 bg-background/95 py-0 pr-0 pl-3 shadow-sm backdrop-blur">
               <AlertDescription className="min-w-0 flex-1 py-2 text-foreground">{hint}</AlertDescription>
