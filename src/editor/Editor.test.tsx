@@ -228,4 +228,33 @@ describe("Editor", () => {
     expect(useProject.getState().past.length).toBe(history)
     expect(useEditorUi.getState().view).toBe("2d")
   })
+
+  it("ignores Delete in 3D but deletes the selection in 2D", async () => {
+    const p = createProject("Flat", "scratch")
+    p.walls.push({ id: "w1", a: { x: 0, y: 0 }, b: { x: 300, y: 0 }, thickness: 10, color: "#999" })
+    await saveProject(p)
+    render(<Editor id={p.id} />)
+    await screen.findByRole("button", { name: "3D view" })
+    useProject.getState().select(["w1"])
+    await userEvent.click(screen.getByRole("button", { name: "3D view" }))
+    fireEvent.keyDown(document.body, { key: "Delete" })
+    expect(useProject.getState().project!.walls).toHaveLength(1)
+    await userEvent.click(screen.getByRole("button", { name: "3D view" }))
+    fireEvent.keyDown(document.body, { key: "Delete" })
+    expect(useProject.getState().project!.walls).toHaveLength(0)
+  })
+
+  it("makes the inspector read-only in 3D", async () => {
+    const p = createProject("Flat", "scratch")
+    p.walls.push({ id: "w1", a: { x: 0, y: 0 }, b: { x: 300, y: 0 }, thickness: 10, color: "#999" })
+    await saveProject(p)
+    render(<Editor id={p.id} />)
+    await screen.findByRole("button", { name: "3D view" })
+    useProject.getState().select(["w1"])
+    const inspector = await screen.findByRole("complementary", { name: "Inspector" })
+    const fs = inspector.querySelector("fieldset")!
+    expect(fs).not.toBeDisabled()
+    await userEvent.click(screen.getByRole("button", { name: "3D view" }))
+    expect(fs).toBeDisabled()
+  })
 })

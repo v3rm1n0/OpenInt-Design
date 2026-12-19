@@ -251,6 +251,9 @@ function EditorBody({ id }: { id: string }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The 3D view is read-only: only undo and redo stay available.
+      const readOnly = useEditorUi.getState().view === "3d"
+      if (readOnly && !((e.ctrlKey || e.metaKey) && ["z", "y"].includes(e.key.toLowerCase()))) return
       if (e.key === "Escape") {
         handler.reset?.()
         bump()

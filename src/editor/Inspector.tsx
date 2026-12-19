@@ -156,6 +156,7 @@ export function Inspector({
   const selection = useProject((s) => s.selection)
   const focusToken = useEditorUi((s) => s.focusLabel)
   const planOpen = useEditorUi((s) => s.planOpen)
+  const is3d = useEditorUi((s) => s.view === "3d")
   const [expanded, setExpanded] = useState(false)
   const [wantFocus, setWantFocus] = useState(false)
   const labelRef = useRef<HTMLInputElement>(null)
@@ -244,7 +245,9 @@ export function Inspector({
           "md:flex md:max-h-none md:min-h-0 md:flex-1",
         )}
       >
-        {body}
+        <fieldset disabled={is3d} className="contents">
+          {body}
+        </fieldset>
       </div>
     </aside>
   )

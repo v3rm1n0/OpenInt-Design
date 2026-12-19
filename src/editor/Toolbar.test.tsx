@@ -33,6 +33,7 @@ describe("Toolbar", () => {
     await userEvent.click(toggle)
     expect(useEditorUi.getState().view).toBe("3d")
     for (const name of ["Select", "Wall", "Label", "Plan"]) expect(screen.getByRole("button", { name })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled()
     expect(toggle).toBeEnabled()
     await userEvent.click(toggle)
     expect(useEditorUi.getState().view).toBe("2d")

@@ -73,7 +73,7 @@ export function Toolbar({
           <Redo2 />
           Redo
         </Button>
-        <Button variant="ghost" size="tool" aria-label="Delete" disabled={!canDelete} onClick={onDelete}>
+        <Button variant="ghost" size="tool" aria-label="Delete" disabled={!canDelete || is3d} onClick={onDelete}>
           <Trash2 />
           Delete
         </Button>
