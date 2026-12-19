@@ -61,6 +61,7 @@ describe("Scene3D", () => {
     state.fail = true
     render(<Scene3D project={project} />)
     expect(screen.getByRole("alert").textContent).toBe("3D view isn't available on this device")
+    expect(screen.getByRole("alert")).toHaveClass("absolute", "inset-0", "grid", "place-items-center")
   })
 
   it("disposes the renderer on unmount", () => {

@@ -130,7 +130,7 @@ export default function Scene3D({ project }: { project: Project }) {
     if (ctx && ctx.built !== project) rebuild(ctx, project)
   }, [project])
 
-  if (failed) return <p role="alert">3D view isn't available on this device</p>
+  if (failed) return <p role="alert" className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-muted-foreground">3D view isn't available on this device</p>
   return <div ref={hostRef} className="absolute inset-0" />
 }
 
