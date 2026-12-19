@@ -68,6 +68,14 @@ describe("buildScene", () => {
     }
   })
 
+  it("honours an explicit sill height on a door", () => {
+    const bs = wallBoxes(project({ walls: [wall()], openings: [opening({ sillHeight: 30 })] }))
+    const below = bs.find((b) => b.max.y < 1)!
+    near(below.max.y, 0.3)
+    const lintel = bs.find((b) => b.min.y > 1)!
+    near(lintel.min.y, 2.31)
+  })
+
   it("drops the lintel when sill + height exceeds wall height", () => {
     const bs = wallBoxes(project({ walls: [wall()], openings: [opening({ kind: "window", sillHeight: 120, height: 200 })] }))
     expect(bs.some((b) => b.min.y > 1.2)).toBe(false)

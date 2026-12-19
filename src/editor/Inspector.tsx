@@ -4,7 +4,7 @@ import { MIN_SIZE } from "@/canvas/objectGeometry"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
-import { DEFAULTS, openingHeight } from "@/model/defaults"
+import { DEFAULTS, openingHeight, openingSill } from "@/model/defaults"
 import { clampOpening, findRooms, wallLength } from "@/model/geometry"
 import type { Obj, Opening, Project, Wall } from "@/model/types"
 import { formatArea, formatLength } from "@/model/units"
@@ -104,7 +104,7 @@ function OpeningPanel({ opening: o, project }: { opening: Opening; project: Proj
       </ToggleGroup>
       <LengthField label="Width" unit={unit} min={MIN_SIZE} value={o.width} onCommit={(width) => place({ width })} />
       <LengthField label="Offset from start" unit={unit} allowZero value={o.offset} onCommit={(offset) => place({ offset })} />
-      <LengthField label="Sill height" unit={unit} allowZero optional placeholder={formatLength(DEFAULTS.windowSill, unit)} value={o.sillHeight} onCommit={(sillHeight) => updateOpening(o.id, { sillHeight })} />
+      <LengthField label="Sill height" unit={unit} allowZero optional placeholder={formatLength(openingSill(o), unit)} value={o.sillHeight} onCommit={(sillHeight) => updateOpening(o.id, { sillHeight })} />
       <LengthField label="Height" unit={unit} optional placeholder={formatLength(openingHeight(o), unit)} value={o.height} onCommit={(height) => updateOpening(o.id, { height })} />
       <ColorField value={o.color} onCommit={(c) => setColor([o.id], c)} />
       <Actions duplicate={false} />

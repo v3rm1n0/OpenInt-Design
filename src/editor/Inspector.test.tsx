@@ -236,6 +236,16 @@ describe("Inspector opening", () => {
     expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull()
   })
 
+  it("shows the effective sill as placeholder per kind", async () => {
+    render(<Inspector />)
+    select("d1")
+    expect(screen.getByLabelText("Sill height")).toHaveAttribute("placeholder", "0 cm")
+    await userEvent.click(screen.getByRole("button", { name: "Window" }))
+    await userEvent.clear(screen.getByLabelText("Sill height"))
+    await userEvent.tab()
+    expect(screen.getByLabelText("Sill height")).toHaveAttribute("placeholder", "90 cm")
+  })
+
   it("clamps width to the wall and edits offset", async () => {
     render(<Inspector />)
     select("d1")

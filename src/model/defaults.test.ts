@@ -21,5 +21,7 @@ describe("defaults", () => {
   it("prefers explicit values", () => {
     expect(openingHeight(op({ kind: "window", height: 100 }))).toBe(100)
     expect(openingSill(op({ kind: "window", sillHeight: 50 }))).toBe(50)
+    expect(openingSill(op({ kind: "door", sillHeight: 30 }))).toBe(30)
+    expect(openingSill(op({ kind: "walkway", sillHeight: 10 }))).toBe(10)
   })
 })
