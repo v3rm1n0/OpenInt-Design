@@ -19,6 +19,8 @@ interface EditorUi {
   /** Mobile: whether the floor plan panel occupies the inspector slot. */
   planOpen: boolean
   setPlanOpen: (open: boolean) => void
+  view: "2d" | "3d"
+  setView: (view: "2d" | "3d") => void
 }
 
 export const useEditorUi = create<EditorUi>()((set) => ({
@@ -35,4 +37,6 @@ export const useEditorUi = create<EditorUi>()((set) => ({
   requestLabelFocus: () => set((s) => ({ focusLabel: s.focusLabel + 1 })),
   planOpen: false,
   setPlanOpen: (planOpen) => set({ planOpen }),
+  view: "2d",
+  setView: (view) => set({ view }),
 }))

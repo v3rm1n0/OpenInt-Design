@@ -1,8 +1,12 @@
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import userEvent from "@testing-library/user-event"
+import { afterEach, describe, expect, it } from "vitest"
+import { useEditorUi } from "./editorUi"
 import { Toolbar } from "./Toolbar"
 
 const noop = () => {}
+
+afterEach(() => useEditorUi.getState().setView("2d"))
 
 describe("Toolbar", () => {
   it("keeps Undo, Redo and Delete outside the scrolling tools row", () => {
@@ -20,5 +24,17 @@ describe("Toolbar", () => {
   it("keeps every button at least 44px", () => {
     render(<Toolbar tool="select" onTool={noop} canUndo canRedo onUndo={noop} onRedo={noop} canDelete onDelete={noop} planOpen={false} onPlan={noop} />)
     for (const b of screen.getAllByRole("button")) expect(b.className).toMatch(/min-h-11/)
+  })
+
+  it("switches to 3D and disables the tool toggles", async () => {
+    render(<Toolbar tool="select" onTool={noop} canUndo canRedo onUndo={noop} onRedo={noop} canDelete onDelete={noop} planOpen={false} onPlan={noop} />)
+    const toggle = screen.getByRole("button", { name: "3D view" })
+    expect(screen.getByRole("button", { name: "Wall" })).toBeEnabled()
+    await userEvent.click(toggle)
+    expect(useEditorUi.getState().view).toBe("3d")
+    for (const name of ["Select", "Wall", "Label", "Plan"]) expect(screen.getByRole("button", { name })).toBeDisabled()
+    expect(toggle).toBeEnabled()
+    await userEvent.click(toggle)
+    expect(useEditorUi.getState().view).toBe("2d")
   })
 })

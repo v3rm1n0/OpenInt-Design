@@ -5,6 +5,10 @@ import { getDb } from "@/store/db"
 import { saveProject } from "@/store/library"
 import { createProject } from "@/pages/createProject"
 import { Editor } from "./Editor"
+import { useEditorUi } from "./editorUi"
+import { useProject } from "@/store/projectStore"
+
+vi.mock("@/view3d/LazyScene3D", () => ({ LazyScene3D: () => <div data-testid="scene3d" /> }))
 
 beforeEach(async () => {
   await (await getDb()).clear("projects")
@@ -201,5 +205,27 @@ describe("Editor", () => {
     select()
     fireEvent.keyDown(document.body, { key: "Backspace" })
     expect(useProject.getState().project!.walls).toHaveLength(0)
+  })
+
+  it("swaps the plan for the 3D scene, resets the tool and keeps selection and history", async () => {
+    const p = createProject("Flat", "scratch")
+    p.walls.push({ id: "w1", a: { x: 0, y: 0 }, b: { x: 300, y: 0 }, thickness: 10, color: "#999" })
+    await saveProject(p)
+    render(<Editor id={p.id} />)
+    await userEvent.click(await screen.findByRole("button", { name: "Wall" }))
+    expect(screen.getByRole("button", { name: "Wall" })).toHaveAttribute("aria-pressed", "true")
+    useProject.getState().select(["w1"])
+    const history = useProject.getState().past.length
+    await userEvent.click(screen.getByRole("button", { name: "3D view" }))
+    expect(screen.getByTestId("scene3d")).toBeInTheDocument()
+    expect(screen.queryByTestId("wall")).toBeNull()
+    expect(screen.getByRole("button", { name: "Select" })).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByRole("button", { name: "Wall" })).toBeDisabled()
+    await userEvent.click(screen.getByRole("button", { name: "3D view" }))
+    expect(screen.queryByTestId("scene3d")).toBeNull()
+    expect(screen.getAllByTestId("wall")).toHaveLength(1)
+    expect(useProject.getState().selection).toEqual(["w1"])
+    expect(useProject.getState().past.length).toBe(history)
+    expect(useEditorUi.getState().view).toBe("2d")
   })
 })

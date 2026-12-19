@@ -5,6 +5,7 @@ import { SelectionHandles } from "@/canvas/SelectionHandles"
 import { WallHandles } from "@/canvas/WallHandles"
 import { backgroundBounds, useImageSize } from "@/canvas/BackgroundView"
 import { SceneView } from "@/canvas/SceneView"
+import { LazyScene3D } from "@/view3d/LazyScene3D"
 import type { ViewportPointerEvent } from "@/canvas/Viewport"
 import { fitBounds, recenterOnResize, type Camera } from "@/canvas/camera"
 import { NotFound } from "@/pages/ProjectPlaceholder"
@@ -98,6 +99,10 @@ export function Editor({ id }: { id: string }) {
 
 function EditorBody({ id }: { id: string }) {
   useEffect(() => () => void flushAutosave(), [])
+  useEffect(() => {
+    useEditorUi.getState().setView("2d")
+    return () => useEditorUi.getState().setView("2d")
+  }, [])
   const project = useProject((s) => s.project)
   const canUndo = useProject((s) => s.past.length > 0)
   const canRedo = useProject((s) => s.future.length > 0)
@@ -116,6 +121,8 @@ function EditorBody({ id }: { id: string }) {
   const fitPending = useRef(uncalibrated)
   const planOpen = useEditorUi((s) => s.planOpen)
   const snap = useEditorUi((s) => s.snap)
+  const view = useEditorUi((s) => s.view)
+  const is3d = view === "3d"
   const imageSize = useImageSize(project?.background?.image)
   const sizeRef = useRef(imageSize)
   sizeRef.current = imageSize
@@ -196,6 +203,10 @@ function EditorBody({ id }: { id: string }) {
   useEffect(() => {
     if (tool === "moveBg" && !planOpen && window.matchMedia?.("(max-width: 767px)").matches) changeTool("select")
   }, [tool, planOpen, changeTool])
+
+  useEffect(() => {
+    if (is3d && tool !== "select") changeTool("select")
+  }, [is3d, tool, changeTool])
 
   useEffect(() => {
     if (tool !== "calibrate") setScaleDrawingDefault(true)
@@ -344,7 +355,8 @@ function EditorBody({ id }: { id: string }) {
       {(!persistenceOk || !persistenceAvailable()) && <StorageWarning className="m-2 shrink-0" />}
       <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         <div ref={area} className="relative min-h-0 min-w-0 flex-1">
-          {camera && (
+          {is3d && <LazyScene3D project={project} />}
+          {!is3d && camera && (
           <SceneView
             project={project}
             camera={camera}
@@ -363,7 +375,7 @@ function EditorBody({ id }: { id: string }) {
             {handler.preview?.(makeCtx())}
           </SceneView>
           )}
-          {hint && tool === "calibrate" && (
+          {!is3d && hint && tool === "calibrate" && (
             <Alert role="status" className="absolute inset-x-3 top-3 flex w-auto items-center gap-1 bg-background/95 py-0 pr-0 pl-3 shadow-sm backdrop-blur">
               <AlertDescription className="min-w-0 flex-1 py-2 text-foreground">{hint}</AlertDescription>
               <Button
@@ -381,7 +393,7 @@ function EditorBody({ id }: { id: string }) {
               </Button>
             </Alert>
           )}
-          {(handler.showsDone ?? handler.isActive)?.() && (
+          {!is3d && (handler.showsDone ?? handler.isActive)?.() && (
             <Button
               size="touch"
               onClick={() => {

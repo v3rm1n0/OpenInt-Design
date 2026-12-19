@@ -6,6 +6,8 @@ import { saveProject } from "@/store/library"
 import { createProject } from "./createProject"
 import { Presenter } from "./Presenter"
 
+vi.mock("@/view3d/LazyScene3D", () => ({ LazyScene3D: () => <div data-testid="scene3d" /> }))
+
 vi.mock("@/store/library", async (orig) => {
   const m = await orig<typeof import("@/store/library")>()
   return {
@@ -269,5 +271,24 @@ describe("Presenter", () => {
     useProject.getState().rename("Fresh edit")
     render(<Presenter id={p.id} />)
     expect(screen.getByText("Fresh edit")).toBeInTheDocument()
+  })
+
+  it("shows the 3D scene in place of the plan, hides plan options and remembers the choice", async () => {
+    const user = userEvent.setup()
+    const p = await stored()
+    const { unmount } = render(<Presenter id={p.id} />)
+    await screen.findAllByTestId("wall")
+    await user.click(screen.getByRole("button", { name: "3D view" }))
+    expect(screen.getByTestId("scene3d")).toBeInTheDocument()
+    expect(screen.queryAllByTestId("wall")).toHaveLength(0)
+    expect(screen.getByRole("button", { name: "Fit" })).toBeDisabled()
+    await openOptions(user)
+    expect(screen.queryByRole("button", { name: "Dimensions" })).toBeNull()
+    unmount()
+    render(<Presenter id={p.id} />)
+    expect(await screen.findByTestId("scene3d")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "3D view" }))
+    expect(await screen.findAllByTestId("wall")).toHaveLength(4)
+    expect(screen.queryByTestId("scene3d")).toBeNull()
   })
 })

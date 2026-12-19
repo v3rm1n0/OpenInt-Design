@@ -1,7 +1,8 @@
-import { AppWindow, Circle, Image as ImageIcon, DoorOpen, MousePointer2, MoveHorizontal, PenLine, Redo2, Square, Tag, Trash2, Undo2, type LucideIcon } from "lucide-react"
+import { AppWindow, Box, Circle, Image as ImageIcon, DoorOpen, MousePointer2, MoveHorizontal, PenLine, Redo2, Square, Tag, Trash2, Undo2, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { Toggle } from "@/components/ui/toggle"
+import { useEditorUi } from "./editorUi"
 import type { Tool } from "./useTool"
 
 export const TOOL_BUTTONS: { tool: Tool; label: string; icon: LucideIcon }[] = [
@@ -38,6 +39,9 @@ export function Toolbar({
   planOpen?: boolean
   onPlan?: () => void
 }) {
+  const view = useEditorUi((s) => s.view)
+  const setView = useEditorUi((s) => s.setView)
+  const is3d = view === "3d"
   return (
     <nav
       aria-label="Tools"
@@ -45,14 +49,18 @@ export function Toolbar({
     >
       <div data-testid="tool-scroll" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto md:contents">
         {TOOL_BUTTONS.map(({ tool: t, label, icon: Icon }) => (
-          <Toggle key={t} size="tool" aria-label={label} pressed={tool === t} onPressedChange={() => onTool(t)} className="shrink-0">
+          <Toggle key={t} size="tool" aria-label={label} pressed={tool === t} disabled={is3d} onPressedChange={() => onTool(t)} className="shrink-0">
             <Icon />
             {label}
           </Toggle>
         ))}
-        <Toggle size="tool" aria-label="Plan" pressed={planOpen} onPressedChange={onPlan} className="shrink-0 md:hidden">
+        <Toggle size="tool" aria-label="Plan" pressed={planOpen} disabled={is3d} onPressedChange={onPlan} className="shrink-0 md:hidden">
           <ImageIcon />
           Plan
+        </Toggle>
+        <Toggle size="tool" aria-label="3D view" pressed={is3d} onPressedChange={(on) => setView(on ? "3d" : "2d")} className="shrink-0">
+          <Box />
+          3D
         </Toggle>
       </div>
       <Separator orientation="vertical" className="h-8 data-vertical:self-center md:my-1 md:data-vertical:h-px md:data-vertical:w-6" />

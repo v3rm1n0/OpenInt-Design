@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ArrowLeft, Maximize2, Minimize2, Scan, SlidersHorizontal } from "lucide-react"
+import { ArrowLeft, Box, Maximize2, Minimize2, Scan, SlidersHorizontal } from "lucide-react"
 import { useImageSize } from "@/canvas/BackgroundView"
 import { SceneView } from "@/canvas/SceneView"
 import { fitCamera, recenterOnResize, type Camera } from "@/canvas/camera"
@@ -7,6 +7,7 @@ import { Hint } from "@/components/Hint"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Toggle } from "@/components/ui/toggle"
 import { ThemeToggle } from "@/theme/ThemeToggle"
+import { LazyScene3D } from "@/view3d/LazyScene3D"
 import type { Project } from "@/model/types"
 import { loadProject } from "@/store/library"
 import { useProject } from "@/store/projectStore"
@@ -20,9 +21,10 @@ interface Options {
   plan: boolean
   heights: boolean
   rooms: boolean
+  view3d: boolean
 }
 
-const DEFAULTS: Options = { dimensions: true, labels: true, plan: true, heights: false, rooms: true }
+const DEFAULTS: Options = { dimensions: true, labels: true, plan: true, heights: false, rooms: true, view3d: false }
 const STORAGE_KEY = "presenter.options"
 const TAP_SLOP_PX = 6
 
@@ -192,7 +194,8 @@ function PresenterBody({ project }: { project: Project }) {
           gesture.current.isTap = false
         }}
       >
-        {camera && (
+        {options.view3d && <LazyScene3D project={project} />}
+        {!options.view3d && camera && (
           <SceneView
             project={project}
             camera={camera}
@@ -208,7 +211,7 @@ function PresenterBody({ project }: { project: Project }) {
             showRooms={options.rooms}
           />
         )}
-        {empty && (
+        {empty && !options.view3d && (
           <p className="pointer-events-none absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-sm text-muted-foreground">
             Nothing to present yet — open the editor
           </p>
@@ -223,8 +226,13 @@ function PresenterBody({ project }: { project: Project }) {
               </a>
             </Hint>
             <h1 className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{project.name}</h1>
+            <Hint label="3D view">
+              <Toggle size="icon-touch" aria-label="3D view" pressed={options.view3d} onPressedChange={() => set("view3d")}>
+                <Box />
+              </Toggle>
+            </Hint>
             <Hint label="Fit to screen">
-              <Button variant="ghost" size="icon-touch" aria-label="Fit" onClick={fit}>
+              <Button variant="ghost" size="icon-touch" aria-label="Fit" disabled={options.view3d} onClick={fit}>
                 <Scan />
               </Button>
             </Hint>
@@ -242,7 +250,7 @@ function PresenterBody({ project }: { project: Project }) {
               </Button>
             </Hint>
           </header>
-          {optionsOpen && (
+          {optionsOpen && !options.view3d && (
             <div role="group" aria-label="View options" className="pointer-events-auto flex flex-wrap justify-end gap-1 self-end rounded-xl border bg-background/95 p-1 shadow-sm backdrop-blur">
               {toggles
                 .filter((t) => !t.hidden)
