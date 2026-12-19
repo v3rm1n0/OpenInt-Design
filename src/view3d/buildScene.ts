@@ -20,6 +20,29 @@ function addBox(parent: THREE.Object3D, mat: THREE.Material, from: number, to: n
   parent.add(mesh)
 }
 
+const endKey = (p: Vec2) => `${Math.round(p.x * 10)},${Math.round(p.y * 10)}`
+
+// Of the walls meeting at a non-collinear joint, only the first extends past its endpoint, so the outer corner is filled once.
+function extendsAt(project: Project, w: Wall, end: Vec2, away: Vec2): boolean {
+  const key = endKey(end)
+  const dir = { x: away.x - end.x, y: away.y - end.y }
+  let bend = false
+  for (const o of project.walls) {
+    if (o === w) continue
+    const ends = [o.a, o.b]
+    const at = ends.findIndex((e) => endKey(e) === key)
+    if (at < 0) continue
+    const far = ends[1 - at]
+    const od = { x: far.x - end.x, y: far.y - end.y }
+    if (!od.x && !od.y) continue
+    if (Math.abs(dir.x * od.y - dir.y * od.x) > 1e-6 * Math.hypot(dir.x, dir.y) * Math.hypot(od.x, od.y)) {
+      if (project.walls.indexOf(o) < project.walls.indexOf(w)) return false
+      bend = true
+    }
+  }
+  return bend
+}
+
 function buildWall(project: Project, w: Wall): THREE.Group | null {
   const dx = w.b.x - w.a.x
   const dy = w.b.y - w.a.y
@@ -43,14 +66,16 @@ function buildWall(project: Project, w: Wall): THREE.Group | null {
   g.position.set(w.a.x * M, 0, w.a.y * M)
   g.rotation.y = -Math.atan2(dy, dx)
 
-  let cursor = 0
+  const start = extendsAt(project, w, w.a, w.b) ? -thickness / 2 : 0
+  const end = len + (extendsAt(project, w, w.b, w.a) ? thickness / 2 : 0)
+  let cursor = start
   for (const c of cuts) {
     addBox(g, mat, cursor, c.from, 0, height, thickness)
     addBox(g, mat, c.from, c.to, 0, c.sill, thickness)
     addBox(g, mat, c.from, c.to, c.top, height, thickness)
     cursor = Math.max(cursor, c.to)
   }
-  addBox(g, mat, cursor, len, 0, height, thickness)
+  addBox(g, mat, cursor, end, 0, height, thickness)
   return g
 }
 

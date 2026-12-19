@@ -96,4 +96,32 @@ describe("buildScene", () => {
     near(bounds!.min.x, 0)
     near(bounds!.max.x, 400)
   })
+
+  describe("corners", () => {
+    const w2 = (p: Partial<Wall> = {}) => wall({ id: "w2", a: { x: 0, y: 0 }, b: { x: 0, y: 300 }, ...p })
+    const group = (p: Project, id: string) => boxes(buildScene(p).group.getObjectByName(`wall:${id}`)!)
+    const minX = (bs: THREE.Box3[]) => Math.min(...bs.map((b) => b.min.x))
+    const maxX = (bs: THREE.Box3[]) => Math.max(...bs.map((b) => b.max.x))
+
+    it("extends one wall by half its thickness at an L joint to fill the outer corner", () => {
+      const p = project({ walls: [wall(), w2()] })
+      near(minX(group(p, "w1")), -0.1)
+      near(Math.min(...group(p, "w2").map((b) => b.min.z)), 0)
+      near(maxX(group(p, "w1")), 4)
+    })
+
+    it("leaves free endpoints and collinear joins unchanged", () => {
+      near(minX(wallBoxes(project({ walls: [wall()] }))), 0)
+      const p = project({ walls: [wall(), wall({ id: "w2", a: { x: 400, y: 0 }, b: { x: 800, y: 0 } })] })
+      near(maxX(group(p, "w1")), 4)
+      near(minX(group(p, "w2")), 4)
+    })
+
+    it("keeps opening cuts measured from endpoint a on an extended wall", () => {
+      const p = project({ walls: [wall(), w2()], openings: [opening()] })
+      const lintel = group(p, "w1").find((b) => b.min.y > 0)!
+      near(lintel.min.x, 1)
+      near(lintel.max.x, 1.9)
+    })
+  })
 })
