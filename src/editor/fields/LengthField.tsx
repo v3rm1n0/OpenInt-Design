@@ -11,15 +11,17 @@ type Props = {
   /** Smallest accepted value in cm. */
   min?: number
   allowZero?: boolean
+  placeholder?: string
 } & (
   | { optional?: false; value: number; onCommit: (cm: number) => Result }
   | { optional: true; value: number | undefined; onCommit: (cm: number | undefined) => Result }
 )
 
-export function LengthField({ label, unit, min = 0, allowZero, optional, value, onCommit }: Props) {
+export function LengthField({ label, unit, min = 0, allowZero, optional, placeholder, value, onCommit }: Props) {
   return (
     <CommitField<number | undefined>
       label={label}
+      placeholder={placeholder}
       value={value}
       format={(v) => (v === undefined ? "" : formatLength(v, unit))}
       parse={(text) => {

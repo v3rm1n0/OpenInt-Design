@@ -11,10 +11,11 @@ export interface CommitFieldProps<T> {
   onCommit: (v: T) => string | void
   inputRef?: Ref<HTMLInputElement>
   inputMode?: "text" | "decimal"
+  placeholder?: string
 }
 
 /** Text input that commits on blur/Enter; invalid or rejected text leaves the stored value untouched. */
-export function CommitField<T>({ label, value, format, parse, onCommit, inputRef, inputMode = "text" }: CommitFieldProps<T>) {
+export function CommitField<T>({ label, value, format, parse, onCommit, inputRef, inputMode = "text", placeholder }: CommitFieldProps<T>) {
   const id = useId()
   const shown = format(value)
   const [text, setText] = useState(shown)
@@ -49,6 +50,7 @@ export function CommitField<T>({ label, value, format, parse, onCommit, inputRef
         id={id}
         ref={inputRef}
         value={text}
+        placeholder={placeholder}
         inputMode={inputMode}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-hint` : undefined}

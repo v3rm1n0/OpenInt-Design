@@ -29,6 +29,15 @@ const type = async (label: string, text: string) => {
 
 beforeEach(() => load())
 
+describe("Inspector default placeholders", () => {
+  it("shows the default wall height as placeholder when unset", () => {
+    act(() => s().load({ ...base("m"), walls: [{ ...base("m").walls[0], height: undefined }] }))
+    render(<Inspector />)
+    select("w1")
+    expect(screen.getByLabelText("Height")).toHaveAttribute("placeholder", "2.50 m")
+  })
+})
+
 describe("Inspector wall", () => {
   it("shows the length formatted in the project unit", () => {
     load("m")

@@ -4,6 +4,7 @@ import { MIN_SIZE } from "@/canvas/objectGeometry"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
+import { DEFAULTS, openingHeight } from "@/model/defaults"
 import { clampOpening, findRooms, wallLength } from "@/model/geometry"
 import type { Obj, Opening, Project, Wall } from "@/model/types"
 import { formatArea, formatLength } from "@/model/units"
@@ -17,7 +18,6 @@ import { TextField } from "./fields/TextField"
 import type { Tool } from "./useTool"
 
 const OVERLAP_CM = 1
-const DEFAULT_SILL_CM = 90
 const OPENING_KINDS: Opening["kind"][] = ["door", "window", "walkway"]
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
@@ -62,7 +62,7 @@ function WallPanel({ wall: w, project, labelRef }: { wall: Wall; project: Projec
         }}
       />
       <LengthField label="Thickness" unit={unit} value={w.thickness} onCommit={(cm) => updateWall(w.id, { thickness: cm })} />
-      <LengthField label="Height" unit={unit} optional value={w.height} onCommit={(cm) => updateWall(w.id, { height: cm })} />
+      <LengthField label="Height" unit={unit} optional placeholder={formatLength(DEFAULTS.wall, unit)} value={w.height} onCommit={(cm) => updateWall(w.id, { height: cm })} />
       <ColorField value={w.color} onCommit={(c) => setColor([w.id], c)} />
       <TextField label="Label" value={w.label} inputRef={labelRef} onCommit={(label) => updateWall(w.id, { label })} />
       {rooms.length > 0 && (
@@ -90,7 +90,7 @@ function OpeningPanel({ opening: o, project }: { opening: Opening; project: Proj
         onValueChange={(v) => {
           const kind = v[0] as Opening["kind"] | undefined
           if (!kind || kind === o.kind) return
-          updateOpening(o.id, kind === "window" && o.sillHeight === undefined ? { kind, sillHeight: DEFAULT_SILL_CM } : { kind })
+          updateOpening(o.id, kind === "window" && o.sillHeight === undefined ? { kind, sillHeight: DEFAULTS.windowSill } : { kind })
         }}
         variant="outline"
         size="touch"
@@ -104,8 +104,8 @@ function OpeningPanel({ opening: o, project }: { opening: Opening; project: Proj
       </ToggleGroup>
       <LengthField label="Width" unit={unit} min={MIN_SIZE} value={o.width} onCommit={(width) => place({ width })} />
       <LengthField label="Offset from start" unit={unit} allowZero value={o.offset} onCommit={(offset) => place({ offset })} />
-      <LengthField label="Sill height" unit={unit} allowZero optional value={o.sillHeight} onCommit={(sillHeight) => updateOpening(o.id, { sillHeight })} />
-      <LengthField label="Height" unit={unit} optional value={o.height} onCommit={(height) => updateOpening(o.id, { height })} />
+      <LengthField label="Sill height" unit={unit} allowZero optional placeholder={formatLength(DEFAULTS.windowSill, unit)} value={o.sillHeight} onCommit={(sillHeight) => updateOpening(o.id, { sillHeight })} />
+      <LengthField label="Height" unit={unit} optional placeholder={formatLength(openingHeight(o), unit)} value={o.height} onCommit={(height) => updateOpening(o.id, { height })} />
       <ColorField value={o.color} onCommit={(c) => setColor([o.id], c)} />
       <Actions duplicate={false} />
     </>
@@ -126,7 +126,7 @@ function ObjectPanel({ obj: o, project, labelRef }: { obj: Obj; project: Project
         </>
       )}
       <NumberField label="Rotation" suffix="°" value={o.rotation} onCommit={(deg) => updateObject(o.id, { rotation: ((deg % 360) + 360) % 360 })} />
-      <LengthField label="Height" unit={unit} optional value={o.height} onCommit={(height) => updateObject(o.id, { height })} />
+      <LengthField label="Height" unit={unit} optional placeholder={formatLength(DEFAULTS.object, unit)} value={o.height} onCommit={(height) => updateObject(o.id, { height })} />
       <ColorField value={o.color} onCommit={(c) => setColor([o.id], c)} />
       <TextField label="Label" value={o.label} inputRef={labelRef} onCommit={(label) => updateObject(o.id, { label })} />
       <Actions />
